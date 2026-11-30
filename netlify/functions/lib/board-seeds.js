@@ -192,7 +192,6 @@ const SEEDS = {
       ["JonMichael Little", "G", "Tuscaloosa Academy", "AL", "", "", "", "", "2028", "", "#13 \u00b7 TA Basketball - Boys Varsity roster"],
       ["Bryant Brown", "G", "Tuscaloosa Academy", "AL", "", "", "", "", "", "", "#15 \u00b7 TA Basketball - Boys Varsity roster"],
       ["Carson Mount", "G", "Tuscaloosa Academy", "AL", "", "", "", "", "", "", "#20 \u00b7 TA Basketball - Boys Varsity roster"],
-      ["Hudson Powell", "", "Tuscaloosa Academy", "AL", "", "", "", "", "", "", "#22 \u00b7 TA Basketball - Boys Varsity roster"],
       ["Hinton Howell", "", "Tuscaloosa Academy", "AL", "", "", "", "", "2027", "", "#23 \u00b7 TA Basketball - Boys Varsity roster"],
       ["Graham Sims", "", "Tuscaloosa Academy", "AL", "", "", "", "", "2027", "", "#24 \u00b7 TA Basketball - Boys Varsity roster"],
       ["Patrick Stell", "", "Tuscaloosa Academy", "AL", "", "", "", "", "", "", "#30 \u00b7 TA Basketball - Boys Varsity roster"],
@@ -244,7 +243,6 @@ const SEEDS = {
       ["William Matthews", "", "Tuscaloosa Academy", "AL", "", "", "", "", "2029", "", "#23 \u00b7 TA Baseball - Varsity roster"],
       ["Graham Sims", "", "Tuscaloosa Academy", "AL", "", "", "", "", "2027", "", "#24 \u00b7 TA Baseball - Varsity roster"],
       ["Bennett Atkins", "", "Tuscaloosa Academy", "AL", "", "", "", "", "2027", "", "#26 \u00b7 TA Baseball - Varsity roster"],
-      ["Hudson Powell", "", "Tuscaloosa Academy", "AL", "", "", "", "", "", "", "#28 \u00b7 TA Baseball - Varsity roster"],
       ["Evers Sikes", "", "Tuscaloosa Academy", "AL", "", "", "", "", "", "", "#30 \u00b7 TA Baseball - Varsity roster"],
       ["Ashton Poe", "", "Tuscaloosa Academy", "AL", "", "", "", "", "", "", "#35 \u00b7 TA Baseball - Varsity roster"],
     ],
@@ -321,4 +319,17 @@ const SEEDS = {
     ],
   },
 };
-module.exports = { SEEDS };
+
+/* Players to take OFF a board, committed here like the seeds so the
+   loader applies each one exactly once (claimed in board_seed_loads) and
+   nothing from a request ever decides what is removed. Removing a player
+   also deletes his prospect record when nothing else references it. */
+const REMOVALS = {
+  KNIGHTS26_REMOVE_HUDSON_POWELL: {
+    reason: "Don, Nov 30 2026: remove Hudson Powell from the Tuscaloosa Academy boards. He is not on the 26-27 football roster.",
+    name: 'Hudson Powell',
+    school: 'Tuscaloosa Academy',
+    programs: ['KNIGHTS26-MBB', 'KNIGHTS26-BSB'],
+  },
+};
+module.exports = { SEEDS, REMOVALS };

@@ -70,6 +70,34 @@ exports.handler = async (event) => {
         }
       }
     } catch (e) { console.error('seed autoload', e); }
+
+    /* Committed removals (lib/board-seeds.js REMOVALS): take a player off
+       this board once, and drop his prospect record when no report,
+       assignment, assessment or other board still points at it. */
+    try {
+      const { REMOVALS } = require('./lib/board-seeds');
+      const mine = Object.entries(REMOVALS || {}).filter(([, r]) => (r.programs || []).some(pc => String(pc).toUpperCase() === program));
+      if (mine.length) {
+        await sql`CREATE TABLE IF NOT EXISTS board_seed_loads (seed_key TEXT PRIMARY KEY, loaded_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+        for (const [k, r] of mine) {
+          const key = k + '|' + program;
+          const claim = await sql`INSERT INTO board_seed_loads (seed_key) VALUES (${key}) ON CONFLICT DO NOTHING RETURNING seed_key`;
+          if (!claim.length) continue;
+          try {
+            const nameKey = String(r.name || '').toLowerCase().replace(/[^a-z]/g, '');
+            const found = await sql`SELECT id FROM prospects WHERE name_key = ${nameKey} AND COALESCE(school,'') = ${r.school || ''}`;
+            for (const pr of found) {
+              await sql`DELETE FROM program_prospects WHERE upper(program_code) = ${program} AND prospect_id = ${pr.id}`;
+              const [left] = await sql`SELECT
+                  (SELECT count(*)::int FROM program_prospects WHERE prospect_id = ${pr.id})
+                + (SELECT count(*)::int FROM reports WHERE prospect_id = ${pr.id})
+                + (SELECT count(*)::int FROM scout_assignments WHERE prospect_id = ${pr.id}) AS n`;
+              if (left && left.n === 0) await sql`DELETE FROM prospects WHERE id = ${pr.id}`;
+            }
+          } catch (e) { await sql`DELETE FROM board_seed_loads WHERE seed_key = ${key}`; console.error('removal failed', key, e); }
+        }
+      }
+    } catch (e) { console.error('removals', e); }
     /* Latest report per prospect, if any. */
     const rows = await sql`
       SELECT pp.id AS link_id, pp.priority, pp.note, pp.added_at, pp.is_prospect,

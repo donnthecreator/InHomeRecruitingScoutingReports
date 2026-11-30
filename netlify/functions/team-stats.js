@@ -61,8 +61,9 @@ exports.handler = async (event) => {
   const team = teamFor(code);
   if (!team) return { statusCode: 200, headers: HEADERS, body: JSON.stringify({ code, hasStats: false, message: 'No MaxPreps stats mapping for this code' }) };
 
+  const skipCache = (event.queryStringParameters || {}).nocache === '1';
   const cached = CACHE.get(code);
-  if (cached && Date.now() - cached.at < TTL_MS) {
+  if (!skipCache && cached && Date.now() - cached.at < TTL_MS) {
     return { statusCode: 200, headers: HEADERS, body: JSON.stringify(cached.data) };
   }
 
@@ -82,9 +83,14 @@ exports.handler = async (event) => {
       fetch(`${API}/team-season-stats/rollup/v1?${qs}`, init),
       fetch(`${API}/team-leaderboard-leaders/v2?${qs}`, init),
     ]);
-    const parse = async (r) => { const t = await r.text(); if (!t) return null; try { return JSON.parse(t); } catch { return null; } };
+    const parse = async (r) => { const t = await r.text(); if (!t) return { _empty: true, _status: r.status }; try { return JSON.parse(t); } catch { return { _unparseable: t.slice(0, 200), _status: r.status }; } };
     const [statsJ, leadersJ] = await Promise.all([parse(statsR), parse(leadersR)]);
-    if (!statsJ && !leadersJ) return fail(502, `MaxPreps returned no data (status ${statsR.status}/${leadersR.status})`);
+    /* MaxPreps returns status 400 with "No data was found for this request."
+       on sports it has not aggregated team totals for (volleyball, for
+       instance); not a failure, just no team-stats data for that sport. */
+    const statsEmpty = !statsJ || statsJ._empty || statsJ._unparseable || !statsJ.data;
+    const leadersEmpty = !leadersJ || leadersJ._empty || leadersJ._unparseable || !leadersJ.data;
+    if (statsEmpty && leadersEmpty) return fail(502, `MaxPreps returned no data (stats ${statsR.status}, leaders ${leadersR.status})`);
 
     /* Both APIs wrap the real payload in a {status, data} envelope; a 200
        status with no data means the team has not reported stats yet. */
@@ -95,9 +101,10 @@ exports.handler = async (event) => {
       code,
       sport: team.sport,
       sourceUrl: team.page,
-      hasStats: !!(stats && stats.groups && stats.groups.length),
+      hasStats: !!((stats && stats.groups && stats.groups.length) || (leadersData && leadersData.athletes && leadersData.athletes.length)),
       groups: stats && stats.groups ? stats.groups : [],
       leaders: leadersData ? foldLeaders(leadersData.athletes) : [],
+      diagnostics: { statsStatus: statsR.status, leadersStatus: leadersR.status, statsMsg: statsJ && statsJ.message, leadersMsg: leadersJ && leadersJ.message },
       updated: new Date().toISOString(),
     };
 

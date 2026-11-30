@@ -1,0 +1,98 @@
+/* =====================================================================
+   team-stats.js
+   GET /.netlify/functions/team-stats?code=KNIGHTS26
+
+   The Stats tab on a high school portal. Pulls two MaxPreps APIs for the
+   team mapped to this code: team-season-stats (totals grouped by Offense
+   / Defense / etc. with national averages) and team-leaderboard-leaders
+   (every athlete who makes a state or national leaderboard, with his
+   state rank). Returns a single, portal-ready payload.
+
+   No auth needed on the MaxPreps side; those endpoints power the public
+   stats page. We cache each team's answer in-process for 30 minutes so a
+   portal refresh does not thrash their origin.
+
+   ENV: none required.
+===================================================================== */
+const { teamFor } = require('./lib/maxpreps-teams');
+
+const HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+const API = 'https://production.api.maxpreps.com/gatewayweb/react';
+const CACHE = new Map();
+const TTL_MS = 30 * 60 * 1000;
+
+const fail = (code, msg) => ({ statusCode: code, headers: HEADERS, body: JSON.stringify({ error: msg }) });
+
+/* The leaderboard API groups the school's athletes together; each athlete
+   row carries one stat and its state (or national) rank. Collapse that
+   into one row per athlete with every stat he is ranked in. */
+function foldLeaders(rows) {
+  const byAthlete = new Map();
+  for (const r of rows || []) {
+    const id = r.athleteId || (r.athleteFirstName + ' ' + r.athleteLastName);
+    const bucket = byAthlete.get(id) || {
+      athleteId: r.athleteId,
+      name: ((r.athleteFirstName || '') + ' ' + (r.athleteLastName || '')).trim(),
+      positions: r.athletePositions || [],
+      classYear: r.athleteClassYear || null,
+      photoUrl: r.athletePhotoUrl || '',
+      url: r.athleteStatsUrl || '',
+      stats: [],
+    };
+    bucket.stats.push({
+      name: r.statName,
+      header: r.statHeader,
+      value: r.statValue,
+      rank: r.currentRank,
+      context: r.contextName,          // "Alabama", "National", etc.
+      contextType: r.contextType,
+      positionRanked: r.positionRanked,
+      gradeRanked: r.gradeRanked,
+      leaderboardUrl: r.leaderboardCanonicalUrl || '',
+    });
+    byAthlete.set(id, bucket);
+  }
+  return [...byAthlete.values()];
+}
+
+exports.handler = async (event) => {
+  const code = String((event.queryStringParameters || {}).code || '').trim().toUpperCase();
+  if (!code) return fail(400, 'code required');
+  const team = teamFor(code);
+  if (!team) return { statusCode: 200, headers: HEADERS, body: JSON.stringify({ code, hasStats: false, message: 'No MaxPreps stats mapping for this code' }) };
+
+  const cached = CACHE.get(code);
+  if (cached && Date.now() - cached.at < TTL_MS) {
+    return { statusCode: 200, headers: HEADERS, body: JSON.stringify(cached.data) };
+  }
+
+  const qs = `teamId=${team.teamId}&sportSeasonId=${team.sportSeasonId}`;
+  try {
+    const [statsR, leadersR] = await Promise.all([
+      fetch(`${API}/team-season-stats/rollup/v1?${qs}`),
+      fetch(`${API}/team-leaderboard-leaders/v2?${qs}`),
+    ]);
+    const [statsJ, leadersJ] = await Promise.all([statsR.json(), leadersR.json()]);
+
+    /* Both APIs wrap the real payload in a {status, data} envelope; a 200
+       status with no data means the team has not reported stats yet. */
+    const stats = (statsJ && statsJ.data) || null;
+    const leadersData = (leadersJ && leadersJ.data) || null;
+
+    const data = {
+      code,
+      sport: team.sport,
+      sourceUrl: team.page,
+      hasStats: !!(stats && stats.groups && stats.groups.length),
+      groups: stats && stats.groups ? stats.groups : [],
+      leaders: leadersData ? foldLeaders(leadersData.athletes) : [],
+      updated: new Date().toISOString(),
+    };
+
+    CACHE.set(code, { at: Date.now(), data });
+    return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
+  } catch (err) {
+    console.error('team-stats error:', err);
+    return fail(502, 'Could not reach MaxPreps: ' + err.message);
+  }
+};

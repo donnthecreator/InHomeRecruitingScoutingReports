@@ -68,13 +68,12 @@ exports.handler = async (event) => {
   }
 
   const qs = `teamId=${team.teamId}&sportSeasonId=${team.sportSeasonId}`;
-  /* MaxPreps returns an empty body to an unknown user agent, so send a
-     browser-shaped one plus the referer their frontend uses. The response
-     is still their public data; this is just what their CDN wants to see. */
+  /* MaxPreps returns an empty body to an unknown UA and 406s the team
+     stats endpoint if we send Accept-Encoding. Minimal browser-ish
+     headers work for both. */
   const init = { headers: {
     'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-    'Accept': 'application/json, text/plain, */*',
-    'Accept-Language': 'en-US,en;q=0.9',
+    'Accept': '*/*',
     'Origin': 'https://www.maxpreps.com',
     'Referer': team.page,
   } };

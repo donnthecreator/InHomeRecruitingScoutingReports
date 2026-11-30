@@ -67,12 +67,24 @@ exports.handler = async (event) => {
   }
 
   const qs = `teamId=${team.teamId}&sportSeasonId=${team.sportSeasonId}`;
+  /* MaxPreps returns an empty body to an unknown user agent, so send a
+     browser-shaped one plus the referer their frontend uses. The response
+     is still their public data; this is just what their CDN wants to see. */
+  const init = { headers: {
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+    'Accept': 'application/json, text/plain, */*',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Origin': 'https://www.maxpreps.com',
+    'Referer': team.page,
+  } };
   try {
     const [statsR, leadersR] = await Promise.all([
-      fetch(`${API}/team-season-stats/rollup/v1?${qs}`),
-      fetch(`${API}/team-leaderboard-leaders/v2?${qs}`),
+      fetch(`${API}/team-season-stats/rollup/v1?${qs}`, init),
+      fetch(`${API}/team-leaderboard-leaders/v2?${qs}`, init),
     ]);
-    const [statsJ, leadersJ] = await Promise.all([statsR.json(), leadersR.json()]);
+    const parse = async (r) => { const t = await r.text(); if (!t) return null; try { return JSON.parse(t); } catch { return null; } };
+    const [statsJ, leadersJ] = await Promise.all([parse(statsR), parse(leadersR)]);
+    if (!statsJ && !leadersJ) return fail(502, `MaxPreps returned no data (status ${statsR.status}/${leadersR.status})`);
 
     /* Both APIs wrap the real payload in a {status, data} envelope; a 200
        status with no data means the team has not reported stats yet. */

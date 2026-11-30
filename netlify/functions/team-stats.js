@@ -68,28 +68,40 @@ exports.handler = async (event) => {
   }
 
   const qs = `teamId=${team.teamId}&sportSeasonId=${team.sportSeasonId}`;
-  /* MaxPreps returns an empty body to an unknown UA and 406s the team
-     stats endpoint if we send Accept-Encoding. Minimal browser-ish
-     headers work for both. */
-  const init = { headers: {
-    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-    'Accept': '*/*',
-    'Origin': 'https://www.maxpreps.com',
-    'Referer': team.page,
-  } };
+  /* MaxPreps returns an empty body to an unknown UA; the two endpoints
+     disagree on headers beyond that, so we try two variants per call
+     (with and without Origin/Referer) and keep whichever responds. */
+  const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+  const INITS = [
+    { headers: { 'User-Agent': UA, 'Accept': '*/*' } },
+    { headers: { 'User-Agent': UA, 'Accept': '*/*', 'Origin': 'https://www.maxpreps.com', 'Referer': team.page } },
+    { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+  ];
+  async function tryVariants(url) {
+    let last;
+    for (const init of INITS) {
+      try {
+        const r = await fetch(url, init);
+        const t = await r.text();
+        last = { status: r.status, body: t };
+        if (r.ok && t) return last;
+      } catch (e) { last = { status: 0, body: '', err: e.message }; }
+    }
+    return last || { status: 0, body: '' };
+  }
   try {
-    const [statsR, leadersR] = await Promise.all([
-      fetch(`${API}/team-season-stats/rollup/v1?${qs}`, init),
-      fetch(`${API}/team-leaderboard-leaders/v2?${qs}`, init),
+    const [statsRes, leadersRes] = await Promise.all([
+      tryVariants(`${API}/team-season-stats/rollup/v1?${qs}`),
+      tryVariants(`${API}/team-leaderboard-leaders/v2?${qs}`),
     ]);
-    const parse = async (r) => { const t = await r.text(); if (!t) return { _empty: true, _status: r.status }; try { return JSON.parse(t); } catch { return { _unparseable: t.slice(0, 200), _status: r.status }; } };
-    const [statsJ, leadersJ] = await Promise.all([parse(statsR), parse(leadersR)]);
+    const parse = (r) => { if (!r.body) return null; try { return JSON.parse(r.body); } catch { return null; } };
+    const statsJ = parse(statsRes), leadersJ = parse(leadersRes);
     /* MaxPreps returns status 400 with "No data was found for this request."
        on sports it has not aggregated team totals for (volleyball, for
        instance); not a failure, just no team-stats data for that sport. */
-    const statsEmpty = !statsJ || statsJ._empty || statsJ._unparseable || !statsJ.data;
-    const leadersEmpty = !leadersJ || leadersJ._empty || leadersJ._unparseable || !leadersJ.data;
-    if (statsEmpty && leadersEmpty) return fail(502, `MaxPreps returned no data (stats ${statsR.status}, leaders ${leadersR.status})`);
+    const statsEmpty = !statsJ || !statsJ.data;
+    const leadersEmpty = !leadersJ || !leadersJ.data;
+    if (statsEmpty && leadersEmpty) return fail(502, `MaxPreps returned no data (stats ${statsRes.status}, leaders ${leadersRes.status})`);
 
     /* Both APIs wrap the real payload in a {status, data} envelope; a 200
        status with no data means the team has not reported stats yet. */
@@ -103,7 +115,7 @@ exports.handler = async (event) => {
       hasStats: !!((stats && stats.groups && stats.groups.length) || (leadersData && leadersData.athletes && leadersData.athletes.length)),
       groups: stats && stats.groups ? stats.groups : [],
       leaders: leadersData ? foldLeaders(leadersData.athletes) : [],
-      diagnostics: { statsStatus: statsR.status, leadersStatus: leadersR.status, statsMsg: statsJ && statsJ.message, leadersMsg: leadersJ && leadersJ.message },
+      diagnostics: { statsStatus: statsRes.status, leadersStatus: leadersRes.status, statsMsg: statsJ && statsJ.message, leadersMsg: leadersJ && leadersJ.message },
       updated: new Date().toISOString(),
     };
 

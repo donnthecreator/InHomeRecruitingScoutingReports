@@ -19,6 +19,7 @@ const { logoMap, schoolKey } = require('./lib/logos');
 const { glance } = require('./lib/diagnosis');
 const { mbtiType } = require('./lib/assessment-banks');
 const sql = neon(process.env.DATABASE_URL);
+const { sportOf } = require('./lib/sports');
 
 const HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
 
@@ -39,6 +40,10 @@ exports.handler = async (event) => {
     /* A high school's board is its roster; the rows the coach has marked
        are the players he is actively pushing to colleges. */
     await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS is_prospect BOOLEAN NOT NULL DEFAULT false`;
+    await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_position TEXT`;
+    await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_height TEXT`;
+    await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_weight TEXT`;
+    const sport = sportOf(program);
 
     /* Rosters a school sent us are committed in lib/board-seeds.js. Each one
        loads itself the first time its program's board is opened, so a
@@ -68,6 +73,7 @@ exports.handler = async (event) => {
     /* Latest report per prospect, if any. */
     const rows = await sql`
       SELECT pp.id AS link_id, pp.priority, pp.note, pp.added_at, pp.is_prospect,
+             pp.board_position, pp.board_height, pp.board_weight,
              p.id AS prospect_id, p.name, p.school, p.position, p.position_label,
              p.class_year, p.home_city, p.home_state, p.level, p.height, p.weight,
              p.film_link, p.headshot_key,
@@ -110,14 +116,14 @@ exports.handler = async (event) => {
       prospectId: x.prospect_id,
       prospect: x.name,
       school: x.school,
-      position: x.position,
-      positionLabel: x.position_label,
+      position: sport ? (x.board_position || null) : x.position,
+      positionLabel: sport ? null : x.position_label,
       classYear: x.class_year,
       homeCity: x.home_city,
       homeState: x.home_state,
       level: x.level,
-      height: x.height,
-      weight: x.weight,
+      height: sport ? (x.board_height || x.height) : x.height,
+      weight: sport ? (x.board_weight || x.weight) : x.weight,
       filmLink: x.film_link,
       headshotUrl: frameUrl(base, x.headshot_key),
       priority: x.priority,

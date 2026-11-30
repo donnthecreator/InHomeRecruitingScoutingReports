@@ -23,6 +23,7 @@ const { PDFDocument, StandardFonts, rgb, PDFName, PDFString, PDFArray } = requir
 const LOGO = require('./lib/logo');
 
 const sql = neon(process.env.DATABASE_URL);
+const { sportOf } = require('./lib/sports');
 const BLACK = rgb(0.04, 0.04, 0.04), WHITE = rgb(1, 1, 1), RED = rgb(0.88, 0.14, 0.11);
 const INK = rgb(0.1, 0.1, 0.1), MUTE = rgb(0.45, 0.45, 0.45), LINE = rgb(0.85, 0.85, 0.85);
 
@@ -62,8 +63,12 @@ exports.handler = async (event) => {
 
   try {
     await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS is_prospect BOOLEAN NOT NULL DEFAULT false`;
-    const rows = await sql`
-      SELECT pp.note, p.name, p.school, p.position, p.position_label, p.class_year,
+    await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_position TEXT`;
+    await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_height TEXT`;
+    await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_weight TEXT`;
+    const sport = sportOf(program);
+    const rowsRaw = await sql`
+      SELECT pp.note, pp.board_position, pp.board_height, pp.board_weight, p.name, p.school, p.position, p.position_label, p.class_year,
              p.height, p.weight, p.home_city, p.home_state, p.film_link,
              r.inhome_score, r.recommendation_tier
       FROM program_prospects pp
@@ -75,10 +80,14 @@ exports.handler = async (event) => {
       WHERE upper(pp.program_code) = ${program} AND pp.is_prospect
       ORDER BY p.class_year NULLS LAST, p.position, p.name`;
 
+    const rows = sport
+      ? rowsRaw.map(r => Object.assign({}, r, { position: r.board_position || '', position_label: null,
+          height: r.board_height || r.height, weight: r.board_weight || r.weight }))
+      : rowsRaw;
     if (!rows.length) return { statusCode: 404, body: 'No players on the prospect list yet' };
 
     const [prog] = await sql`SELECT name FROM programs WHERE upper(access_code) = ${program} LIMIT 1`;
-    const schoolName = (prog && prog.name) || rows[0].school || program;
+    const schoolName = ((prog && prog.name) || rows[0].school || program.replace(/-[A-Z]+$/, '')) + (sport ? ' ' + sport.label : '');
 
     const pdf = await PDFDocument.create();
     const H = await pdf.embedFont(StandardFonts.HelveticaBold);

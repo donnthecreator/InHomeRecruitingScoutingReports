@@ -12,7 +12,12 @@
    Row shape: [name, position, school, state, height, weight, phone, email,
                classYear, filmLink, note, isProspect]
 ===================================================================== */
+const { sportOf } = require('./sports');
+
 async function importBoardRows(sql, program, rows) {
+  /* Non-football board: position/size live on the board row, and a new
+     prospect record is created without a football position. */
+  const sport = sportOf(program);
   /* The portal keys boards by code, so a code without a programs
      row still gets a board. The name is only for the message. */
   const [prog] = await sql`SELECT school_key, name FROM programs WHERE upper(access_code) = ${program} LIMIT 1`;
@@ -20,6 +25,9 @@ async function importBoardRows(sql, program, rows) {
   await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS is_prospect BOOLEAN NOT NULL DEFAULT false`;
   await sql`ALTER TABLE prospects ADD COLUMN IF NOT EXISTS athlete_phone TEXT`;
   await sql`ALTER TABLE prospects ADD COLUMN IF NOT EXISTS athlete_email TEXT`;
+  await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_position TEXT`;
+  await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_height TEXT`;
+  await sql`ALTER TABLE program_prospects ADD COLUMN IF NOT EXISTS board_weight TEXT`;
   let contacts = 0;
   let created = 0, linked = 0, already = 0, skipped = 0, filled = 0;
   for (const r of rows) {
@@ -34,8 +42,9 @@ async function importBoardRows(sql, program, rows) {
     const nameKey = nm.toLowerCase().replace(/[^a-z]/g, '');
     if (!nameKey) { skipped++; continue; }
     const pr = String(posRaw || '').trim().toUpperCase();
-    const position = WR[pr] ? 'WR' : (pr || null);
-    const positionLabel = WR[pr] || null;
+    const boardPos = pr || null;
+    const position = sport ? null : (WR[pr] ? 'WR' : (pr || null));
+    const positionLabel = sport ? null : (WR[pr] || null);
     const sch = String(school || '').trim() || null;
     let prospectId = null;
     const [exact] = await sql`SELECT id FROM prospects WHERE name_key = ${nameKey} AND COALESCE(school,'') = ${sch || ''} LIMIT 1`;
@@ -48,7 +57,7 @@ async function importBoardRows(sql, program, rows) {
       const [c] = await sql`
         INSERT INTO prospects (name, name_key, school, position, position_label, level, home_state, height, weight, class_year, film_link)
         VALUES (${nm}, ${nameKey}, ${sch}, ${position}, ${positionLabel}, 'HS', ${String(state || '').trim() || null},
-                ${String(height || '').trim() || null}, ${String(weight || '').trim() || null}, ${classYear}, ${film})
+                ${sport ? null : (String(height || '').trim() || null)}, ${sport ? null : (String(weight || '').trim() || null)}, ${classYear}, ${film})
         RETURNING id`;
       prospectId = c.id; created++;
     } else {
@@ -56,8 +65,8 @@ async function importBoardRows(sql, program, rows) {
          school) fills only what the existing record is missing.
          Nothing already on a record is overwritten. */
       const st = String(state || '').trim() || null;
-      const ht = String(height || '').trim() || null;
-      const wt = String(weight || '').trim() || null;
+      const ht = sport ? null : (String(height || '').trim() || null);
+      const wt = sport ? null : (String(weight || '').trim() || null);
       if (sch || position || st || ht || wt || classYear || film) {
         const upd = await sql`
           UPDATE prospects SET
@@ -98,14 +107,20 @@ async function importBoardRows(sql, program, rows) {
       if (c.length) contacts++;
     }
     const ins = await sql`
-      INSERT INTO program_prospects (program_code, prospect_id, source, note, is_prospect)
-      SELECT ${program}, ${prospectId}, ${'admin board import'}, ${note}, ${markProspect}
+      INSERT INTO program_prospects (program_code, prospect_id, source, note, is_prospect, board_position, board_height, board_weight)
+      SELECT ${program}, ${prospectId}, ${'admin board import'}, ${note}, ${markProspect},
+             ${sport ? boardPos : null}, ${sport ? (String(height || '').trim() || null) : null}, ${sport ? (String(weight || '').trim() || null) : null}
       WHERE NOT EXISTS (SELECT 1 FROM program_prospects x WHERE upper(x.program_code) = ${program} AND x.prospect_id = ${prospectId})
       RETURNING id`;
     if (ins.length) linked++; else {
       already++;
       /* Re-uploading a sheet with the coach's evaluation filled in adds
          the note to a row that has none; a typed note is never replaced. */
+      if (sport) await sql`UPDATE program_prospects SET
+                            board_position = COALESCE(board_position, ${boardPos}),
+                            board_height   = COALESCE(board_height, ${String(height || '').trim() || null}),
+                            board_weight   = COALESCE(board_weight, ${String(weight || '').trim() || null})
+                          WHERE upper(program_code) = ${program} AND prospect_id = ${prospectId}`;
       if (note) await sql`UPDATE program_prospects SET note = ${note}
                           WHERE upper(program_code) = ${program} AND prospect_id = ${prospectId} AND (note IS NULL OR note = '')`;
       /* Marking only ever promotes: a re-load never pulls a player the

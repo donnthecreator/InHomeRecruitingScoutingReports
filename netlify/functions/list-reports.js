@@ -181,7 +181,7 @@ exports.handler = async (event) => {
         const norm = (x) => String(x || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         reports.forEach(rep => {
           const have = new Set((rep.raw.recommendedPrograms || []).map(x => norm(x && x.program)));
-          recRows.filter(x => x.prospect_id === rep.prospectId && !have.has(norm(x.program))).forEach(x => {
+          recRows.filter(x => Number(x.prospect_id) === Number(rep.prospectId) && !have.has(norm(x.program))).forEach(x => {
             rep.raw.recommendedPrograms.push({ program: x.program, conference: x.conference || '', state: '', espnId: null, fit: x.fit || null });
           });
         });
@@ -237,8 +237,8 @@ exports.handler = async (event) => {
             headshotUrl: x.headshot_key ? frameUrl(base, x.headshot_key) : null, wingspanUrl: frameUrl(base, x.wingspan_key),
             hasHeadshot: !!x.headshot_key, verifications: {}, consensus: { count: 0, evaluations: [] },
             raw: { traitGrades: {}, athleticGrades: {}, athleticRaw: {}, productionGrades: {}, productionRaw: {}, gates: {}, interview: {}, track: null, prompts: {}, eisReps: [],
-                   recommendedPrograms: recs.filter(r => r.prospect_id === x.id).map(r => ({ program: r.program, conference: r.conference || '', state: '', espnId: null, fit: r.fit || null })) },
-            assessments: ass.filter(a => a.prospect_id === x.id).map(a => {
+                   recommendedPrograms: recs.filter(r => Number(r.prospect_id) === Number(x.id)).map(r => ({ program: r.program, conference: r.conference || '', state: '', espnId: null, fit: r.fit || null })) },
+            assessments: ass.filter(a => Number(a.prospect_id) === Number(x.id)).map(a => {
               const pct = a.score_pct != null ? Number(a.score_pct) : null;
               const d = a.score_detail || {};
               return { kind: a.kind, pct, correct: d.correct != null ? d.correct : null, total: d.total != null ? d.total : null,

@@ -32,10 +32,11 @@ ROSTER-BUILDING MODEL
 - Build a large group of players from the area who can train together all summer, living on campus or within driving distance. Cites Keiser getting good quickly, and Quinn Gray at Albany State keeping 75 players on campus all summer his last year (conference title, historic D2 playoff run).
 - Build an All-Star team, then find a way to keep out-of-state kids around for most of the summer. Most small programs cannot do it.
 
-HOW INHOME WORKS WITH HIM
-- Lead with players from winning, top-20 programs (Thompson, Hoover, Hillcrest type schools).
-- Send film against the best opponent on the schedule first.
-- Route introductions through Coach Keaton where it helps.`;
+HOW INHOME APPLIES IT TO YOUR BOARD
+- We lead with players from winning, top-20 programs (Thompson, Hoover, Hillcrest type schools).
+- Film against the best opponent on the schedule comes first.
+- Players from losing programs only come to you when we know and trust their coaches.
+- Introductions route through Coach Keaton where it helps.`;
 
 const SEEDS = [
   { key: 'coach-hayde-2026-12', code: 'HAYDE26', name: 'Michael Hayde', title: 'Recruiting Coordinator',
@@ -126,6 +127,13 @@ async function ensure() {
               ON CONFLICT (code) DO UPDATE SET school = 'Stillman', title = EXCLUDED.title,
                 note = COALESCE(NULLIF(portal_users.note, ''), EXCLUDED.note),
                 phone = COALESCE(portal_users.phone, EXCLUDED.phone)`;
+  }
+  /* Repair 2 (12/3/26): coach-facing wording of Hayde's philosophy.
+     Only replaces the text the seed wrote, never an edit made in admin. */
+  const [fix2] = await sql`INSERT INTO portal_seeds (key) VALUES ('coach-hayde-repair-2') ON CONFLICT (key) DO NOTHING RETURNING key`;
+  if (fix2) {
+    await sql`UPDATE portal_users SET note = ${SEEDS[0].note}
+              WHERE code = 'HAYDE26' AND (note IS NULL OR note = '' OR note LIKE '%HOW INHOME WORKS WITH HIM%')`;
   }
   ready = true;
 }

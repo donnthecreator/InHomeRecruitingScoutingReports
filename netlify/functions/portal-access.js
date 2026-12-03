@@ -53,6 +53,7 @@ exports.handler = async (event) => {
 
     return { statusCode: 200, headers: HEADERS, body: JSON.stringify({
       code: u.code, name: u.name, title: u.title, school: u.school,
+      philosophy: u.note || null,
       photoUrl: u.headshot_key ? `${base}/.netlify/functions/frame?key=${encodeURIComponent(u.headshot_key)}` : null,
       program: program ? {
         name: program.name, short: program.short_name, conference: program.conference, division: program.division,

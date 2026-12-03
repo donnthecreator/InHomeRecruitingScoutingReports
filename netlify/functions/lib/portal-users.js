@@ -39,7 +39,7 @@ HOW INHOME WORKS WITH HIM
 
 const SEEDS = [
   { key: 'coach-hayde-2026-12', code: 'HAYDE26', name: 'Michael Hayde', title: 'Recruiting Coordinator',
-    school: 'Stillman College', sameSchoolAs: 'KEATON26', phone: '(863) 205-3353', note: HAYDE_PHILOSOPHY }
+    school: 'Stillman', phone: '(863) 205-3353', note: HAYDE_PHILOSOPHY }
 ];
 
 let ready = false;
@@ -114,6 +114,18 @@ async function ensure() {
     await sql`INSERT INTO portal_users (code, name, title, school, phone, note)
               VALUES (${s.code}, ${s.name}, ${s.title}, ${school}, ${s.phone}, ${s.note})
               ON CONFLICT (code) DO NOTHING`;
+  }
+  /* Repair (12/3/26): make sure Hayde's record carries the Stillman
+     spelling the portal themes on, his title and his philosophy, even if
+     the row was created by hand before the first seed ran. */
+  const [fix] = await sql`INSERT INTO portal_seeds (key) VALUES ('coach-hayde-repair-1') ON CONFLICT (key) DO NOTHING RETURNING key`;
+  if (fix) {
+    const h = SEEDS[0];
+    await sql`INSERT INTO portal_users (code, name, title, school, phone, note)
+              VALUES (${h.code}, ${h.name}, ${h.title}, 'Stillman', ${h.phone}, ${h.note})
+              ON CONFLICT (code) DO UPDATE SET school = 'Stillman', title = EXCLUDED.title,
+                note = COALESCE(NULLIF(portal_users.note, ''), EXCLUDED.note),
+                phone = COALESCE(portal_users.phone, EXCLUDED.phone)`;
   }
   ready = true;
 }

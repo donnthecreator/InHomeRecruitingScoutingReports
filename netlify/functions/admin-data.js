@@ -1158,7 +1158,7 @@ exports.handler = async (event) => {
         const school = String(body.school || '').trim().slice(0, 120) || null;
         const email = String(body.email || '').trim().slice(0, 200) || null;
         const phone = String(body.phone || '').trim().slice(0, 40) || null;
-        const note = String(body.note || '').trim().slice(0, 2000) || null;
+        const note = String(body.note || '').trim().slice(0, 6000) || null;
         const [clash] = await sql`SELECT id FROM portal_users WHERE code = ${code} AND id <> ${id || 0}`;
         if (clash) return fail(409, `Code ${code} is already used by another coach`);
         const [sc] = await sql`SELECT 1 FROM scouts WHERE upper(access_code) = ${code} LIMIT 1`;

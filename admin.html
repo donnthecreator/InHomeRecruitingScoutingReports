@@ -851,6 +851,7 @@
         <div><label class="fl">Email (optional)</label><input type="text" id="cEmail" placeholder="coach@school.edu"></div>
         <div><label class="fl">Phone (optional)</label><input type="text" id="cPhone" placeholder=""></div>
       </div>
+      <div><label class="fl">Recruiting philosophy (admin only, never shown on the portal)</label><textarea id="cNote" rows="6" placeholder="Where he recruits, what tape he wants, how he decides, how to work with him" style="width:100%;"></textarea></div>
       <button type="button" class="btn" id="cBtn" onclick="saveCoach()">Add Coach</button>
       <button type="button" class="mini-btn" id="cCancel" onclick="resetCoachForm()" style="display:none;margin-left:8px;">Cancel edit</button>
       <div id="cResult"></div>
@@ -3263,7 +3264,7 @@ function suggestCoachCode(){
 }
 function resetCoachForm(){
   COACH_EDIT = null;
-  ['cName','cTitle','cSchool','cCode','cEmail','cPhone'].forEach(id => document.getElementById(id).value = '');
+  ['cName','cTitle','cSchool','cCode','cEmail','cPhone','cNote'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('cBtn').textContent = 'Add Coach'; document.getElementById('cCancel').style.display = 'none';
   document.getElementById('cResult').innerHTML = '';
 }
@@ -3274,10 +3275,10 @@ async function saveCoach(){
   if(!code || /^e\.g\./.test(code)){ alert('Give him a portal code.'); return; }
   const btn = document.getElementById('cBtn'); btn.disabled = true;
   try{
-    const d = await api('savePortalUser', { id: COACH_EDIT, name: v('cName'), title: v('cTitle'), school: v('cSchool'), code, email: v('cEmail'), phone: v('cPhone') });
+    const d = await api('savePortalUser', { id: COACH_EDIT, name: v('cName'), title: v('cTitle'), school: v('cSchool'), code, email: v('cEmail'), phone: v('cPhone'), note: v('cNote') });
     document.getElementById('cResult').innerHTML = `<div class="sub" style="margin-top:10px;">${esc(d.user.name)} can sign into the portal now with <b style="font-family:'Anton',sans-serif;letter-spacing:.06em;color:var(--ink)">${esc(d.user.code)}</b>.</div>`;
     toast(COACH_EDIT ? 'Coach updated' : 'Coach added');
-    COACH_EDIT = null; ['cName','cTitle','cSchool','cCode','cEmail','cPhone'].forEach(id => document.getElementById(id).value = '');
+    COACH_EDIT = null; ['cName','cTitle','cSchool','cCode','cEmail','cPhone','cNote'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('cBtn').textContent = 'Add Coach'; document.getElementById('cCancel').style.display = 'none';
     COACHES = null; renderCoaches();
   }catch(err){ alert(err.message); }
@@ -3288,7 +3289,7 @@ function editCoach(id){
   COACH_EDIT = id;
   document.getElementById('cName').value = u.name || ''; document.getElementById('cTitle').value = u.title || '';
   document.getElementById('cSchool').value = u.school || ''; document.getElementById('cCode').value = u.code || '';
-  document.getElementById('cEmail').value = u.email || ''; document.getElementById('cPhone').value = u.phone || '';
+  document.getElementById('cEmail').value = u.email || ''; document.getElementById('cPhone').value = u.phone || ''; document.getElementById('cNote').value = u.note || '';
   document.getElementById('cBtn').textContent = 'Save changes'; document.getElementById('cCancel').style.display = '';
   document.getElementById('paneCoaches').scrollIntoView({ behavior:'smooth', block:'start' });
 }
@@ -3301,7 +3302,7 @@ async function renderCoaches(keep){
   }
   document.getElementById('cntCoaches').textContent = COACHES.filter(u => u.active).length;
   const q = (document.getElementById('cSearch').value || '').toLowerCase();
-  const list = COACHES.filter(u => !q || [u.name,u.school,u.code,u.title].some(x => (x||'').toLowerCase().includes(q)));
+  const list = COACHES.filter(u => !q || [u.name,u.school,u.code,u.title,u.note].some(x => (x||'').toLowerCase().includes(q)));
   if(!list.length){ el.innerHTML = '<div class="empty"><div class="t">No coaches yet</div><div class="s">Add one above. He gets his own code and everything he opens is logged.</div></div>'; return; }
   el.innerHTML = list.map(u => `
     <div class="row-card" id="coach-${u.id}">
@@ -3324,14 +3325,17 @@ async function renderCoaches(keep){
         <button type="button" class="mini-btn" onclick="copyCode('${esc(u.code)}')">Copy Code</button>
         <button type="button" class="mini-btn" onclick="toggleCoachActivity(${u.id},'${esc(u.code)}')">Activity</button>
         <button type="button" class="mini-btn" onclick="coachPhotoPick('${esc(u.code)}')">Photo</button>
+        ${u.note ? `<button type="button" class="mini-btn go" onclick="toggleCoachNote(${u.id})">Philosophy</button>` : ''}
         <button type="button" class="mini-btn" onclick="editCoach(${u.id})">Edit</button>
         ${u.sms_opt_in ? `<button type="button" class="mini-btn go" onclick="textCoach([${u.id}])">Text</button><button type="button" class="mini-btn" onclick="setCoachSms(${u.id}, false)">Texts off</button>` : `<button type="button" class="mini-btn" onclick="setCoachSms(${u.id}, true)">Allow texts</button>`}
         ${u.active ? `<button type="button" class="mini-btn danger" onclick="setCoachActive(${u.id}, false)">Deactivate</button>` : `<button type="button" class="mini-btn go" onclick="setCoachActive(${u.id}, true)">Reactivate</button>`}
         <button type="button" class="mini-btn danger" onclick="deleteCoach(${u.id}, '${esc(u.name)}')">Delete</button>
       </div>
+      ${u.note ? `<div id="coachNote-${u.id}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);white-space:pre-wrap;line-height:1.5;font-size:13.5px;">${esc(u.note)}</div>` : ''}
       <div class="coach-activity" id="coachAct-${u.id}" style="display:none;margin-top:10px;"></div>
     </div>`).join('');
 }
+function toggleCoachNote(id){ const b = document.getElementById('coachNote-' + id); if(b) b.style.display = b.style.display === 'none' ? '' : 'none'; }
 async function toggleCoachActivity(id, code){
   const box = document.getElementById('coachAct-' + id); if(!box) return;
   if(box.style.display !== 'none'){ box.style.display = 'none'; return; }

@@ -11,6 +11,37 @@
 const { neon } = require('@neondatabase/serverless');
 const sql = neon(process.env.DATABASE_URL);
 
+const HAYDE_PHILOSOPHY = `Source: text thread with Don, Dec 2-3, 2026.
+
+WHERE HE RECRUITS
+- Starts with championship and blue-blood programs: the top 20 teams in each classification in the region.
+- Will not recruit or watch tape on kids from perennial losing programs. Will not spend the gas and an hour to see a 1-9 team.
+- Breaks that rule only when he knows and trusts the coaches. Trust carries over: if Teddy Keaton trusts someone, Hayde trusts them, and Keaton's network is much wider than his own.
+- Why: time and resources. He cannot recruit every school, and assistants on losing staffs cannot get it done.
+
+HOW HE EVALUATES
+- Wants tape against the toughest teams on a player's schedule. Production against bottom feeders does not get his attention.
+- Recruits winners: at Allen University he had 27 kids with championship rings in one class, and most of them finished at Clark Atlanta.
+- Not every player from a top program goes D1, and backups at winning programs can help a small college win.
+
+HOW HE MOVES
+- Does his diligence. Sometimes it takes a day or two, but he moves very fast.
+- Takes a shot at top-end players even when they go D1 first, expecting to land some later as transfers.
+
+ROSTER-BUILDING MODEL
+- Build a large group of players from the area who can train together all summer, living on campus or within driving distance. Cites Keiser getting good quickly, and Quinn Gray at Albany State keeping 75 players on campus all summer his last year (conference title, historic D2 playoff run).
+- Build an All-Star team, then find a way to keep out-of-state kids around for most of the summer. Most small programs cannot do it.
+
+HOW INHOME WORKS WITH HIM
+- Lead with players from winning, top-20 programs (Thompson, Hoover, Hillcrest type schools).
+- Send film against the best opponent on the schedule first.
+- Route introductions through Coach Keaton where it helps.`;
+
+const SEEDS = [
+  { key: 'coach-hayde-2026-12', code: 'HAYDE26', name: 'Michael Hayde', title: 'Recruiting Coordinator',
+    school: 'Stillman College', sameSchoolAs: 'KEATON26', phone: '(863) 205-3353', note: HAYDE_PHILOSOPHY }
+];
+
 let ready = false;
 async function ensure() {
   if (ready) return;
@@ -66,6 +97,24 @@ async function ensure() {
     emailed BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+
+  /* One-time seeded coach profiles. Each key runs once ever, so a
+     profile deleted from admin stays deleted. */
+  await sql`CREATE TABLE IF NOT EXISTS portal_seeds (key TEXT PRIMARY KEY, ran_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+  for (const s of SEEDS) {
+    const [done] = await sql`INSERT INTO portal_seeds (key) VALUES (${s.key}) ON CONFLICT (key) DO NOTHING RETURNING key`;
+    if (!done) continue;
+    /* Use the exact school spelling his head coach is saved under so the
+       portal finds the same program board and colors. */
+    let school = s.school;
+    if (s.sameSchoolAs) {
+      const [hc] = await sql`SELECT school FROM portal_users WHERE code = ${s.sameSchoolAs} LIMIT 1`;
+      if (hc && hc.school) school = hc.school;
+    }
+    await sql`INSERT INTO portal_users (code, name, title, school, phone, note)
+              VALUES (${s.code}, ${s.name}, ${s.title}, ${school}, ${s.phone}, ${s.note})
+              ON CONFLICT (code) DO NOTHING`;
+  }
   ready = true;
 }
 

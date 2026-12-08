@@ -147,6 +147,17 @@
   .rlink:hover{border-color:var(--ink); background:var(--card2);}
   .rlink img{height:15px; width:auto; max-width:60px; object-fit:contain;}
   .rlink span{font-size:11px; font-weight:700; color:var(--mute);}
+  /* Film on the card: plays right on the page when the link allows it */
+  .film{display:grid; gap:10px; margin-top:8px;}
+  .film-item{background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden;}
+  .film-item video,.film-item iframe{display:block; width:100%; aspect-ratio:16/9; border:0; background:#000;}
+  .film-cap{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; font-size:12px; color:var(--mute);}
+  .film-cap b{color:var(--ink); font-weight:700;}
+  .film-cap a{color:var(--mute); font-weight:700; text-decoration:none; font-size:11px;}
+  .film-cap a:hover{color:var(--ink);}
+  .film-out{display:flex; align-items:center; gap:10px; padding:14px 12px; color:var(--ink); text-decoration:none; font-weight:700; font-size:13.5px;}
+  .film-out img{height:18px; width:auto;}
+  .film-out span{margin-left:auto; color:var(--mute); font-size:11px;}
   .btn{display:block; text-align:center; background:var(--red); color:#fff; text-decoration:none; border-radius:11px;
        padding:14px; font-family:'Anton',sans-serif; font-size:16px; letter-spacing:.05em; text-transform:uppercase; margin-top:10px;}
   .btn.ghost{background:transparent; color:var(--ink); border:1.5px solid var(--line); font-family:'Inter',sans-serif;
@@ -261,6 +272,36 @@ const SITES = [
   { name:'X',         domain:'x.com',         url:n => 'https://x.com/search?f=live&q=' + encodeURIComponent(`"${n}"`) }
 ];
 const icon = d => 'https://www.google.com/s2/favicons?sz=64&domain=' + d;
+/* Every piece of film we have on him: the profile's film and Hudl links,
+   plus film links on reports the viewer can see. Duplicates dropped. */
+function filmList(p){
+  const out = [], seen = new Set();
+  const add = (url, label) => {
+    const u = String(url||'').trim(); if(!/^https?:\/\//i.test(u)) return;
+    const key = u.replace(/[?#].*$/,'').replace(/\/$/,'').toLowerCase(); if(seen.has(key)) return;
+    seen.add(key); out.push({ url:u, label });
+  };
+  add(p.filmLink, 'Film');
+  add(p.hudlLink, 'Hudl');
+  (p.reports||[]).forEach(r => add(r.filmLink, 'Scouted film' + (r.date ? ' \u00b7 ' + r.date : '')));
+  return out;
+}
+/* Play it on the card when the host allows it; otherwise a clear button out. */
+function filmHTML(f){
+  const u = f.url; let m;
+  const cap = (extra) => `<div class="film-cap"><b>${esc(f.label)}</b>${extra||''}</div>`;
+  if(/\.(mp4|m4v|webm|mov)(\?|#|$)/i.test(u) || /\/film\//.test(u))
+    return `<div class="film-item"><video src="${esc(u)}" controls playsinline preload="metadata"></video>${cap()}</div>`;
+  if((m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i)))
+    return `<div class="film-item"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>${cap()}</div>`;
+  if((m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/i)))
+    return `<div class="film-item"><iframe src="https://player.vimeo.com/video/${m[1]}" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>${cap()}</div>`;
+  if((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/i)))
+    return `<div class="film-item"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="fullscreen" allowfullscreen loading="lazy"></iframe>${cap()}</div>`;
+  let host = ''; try { host = new URL(u).hostname.replace(/^www\./,''); } catch(e){}
+  const name = /hudl\.com$/.test(host) ? 'Watch on Hudl' : 'Watch film';
+  return `<div class="film-item"><a class="film-out" href="${esc(u)}" target="_blank" rel="noopener"><img src="${icon(host)}" alt="" onerror="this.remove()">${esc(f.label==='Hudl'?name:f.label)}<span>${esc(host)} \u2197</span></a></div>`;
+}
 function railHTML(name){
   if(!name) return '';
   return '<div class="rail">' + SITES.map(s =>
@@ -287,11 +328,9 @@ function render(p){
   const best = (p.reports||[]).length ? p.reports.reduce((a,b)=>((b.score||0)>(a.score||0)?b:a)) : null;
   const graded = (p.games||[]).filter(g => g.grade != null);
 
-  /* film + socials the athlete or our staff actually supplied */
+  /* socials the athlete or our staff actually supplied (film has its own section) */
   const links = [
-    ['Hudl', p.hudlLink, 'hudl.com'],
     ['MileSplit', p.milesplitLink, 'milesplit.com'],
-    ['Film', p.filmLink, 'youtube.com'],
     ['X', p.xLink, 'x.com'],
     ['Instagram', p.igLink, 'instagram.com']
   ].filter(x => x[1]);
@@ -308,6 +347,11 @@ function render(p){
     </div>
     <div class="kv">${kv.map(x=>`<div><div class="k">${x[0]}</div><div class="v">${x[1]}</div></div>`).join('')}</div>`;
 
+  const film = filmList(p);
+  if(film.length){
+    h += `<h2>Film${film.length>1?' ('+film.length+')':''}</h2><div class="film">${film.map(filmHTML).join('')}</div>`;
+  }
+
   if(p.commitment || (p.offers||[]).length){
     h += `<h2>Recruitment</h2>`;
     if(p.commitment){
@@ -321,7 +365,7 @@ function render(p){
   }
 
   if(links.length){
-    h += `<h2>Film and socials</h2><div class="rail">` + links.map(l =>
+    h += `<h2>Socials</h2><div class="rail">` + links.map(l =>
       `<a class="rlink" href="${esc(l[1])}" target="_blank" rel="noopener"><img src="${icon(l[2])}" alt="" onerror="this.remove()"><span>${l[0]}</span></a>`).join('') + `</div>`;
   }
 

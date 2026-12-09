@@ -108,6 +108,20 @@ const row = level => ([position, name, school, conference, height, weight, years
    tackle or safety; those rows say so in the internal note. */
 const T = 'Listed OT.', OLX = 'Listed OL, not tackle. Confirm he plays left tackle on film.', DBX = 'Listed DB, not safety. Confirm he plays safety on film.';
 const SZ = 'Get size.';
+
+/* Height rule from Don (2026-12-09): a lineman listed only as OL counts as a
+   likely tackle at 6-3 or taller. Shorter OL are flagged as likely interior. */
+const inches = h => { const m = /^(\d+)-(\d+)$/.exec(h || ''); return m ? (+m[1]) * 12 + (+m[2]) : null; };
+const fixOL = r => {
+  if (r[0] !== 'LT' || !String(r[8]).startsWith(OLX)) return r;
+  const n = inches(r[4]);
+  if (n === null) return r;
+  const rest = String(r[8]).slice(OLX.length).trim();
+  const lead = n >= 75
+    ? 'Listed OL at ' + r[4] + ', so likely tackle. Confirm left tackle on film.'
+    : 'Listed OL at ' + r[4] + ', under 6-3, so likely guard or center. Probably remove.';
+  return r.slice(0, 8).concat([(lead + ' ' + rest).trim()]);
+};
 const D2 = [
   ['LT','Ishmael Dobson','Kutztown','PSAC','6-7','310','Est. 2','First team All-PSAC East at offensive tackle.', T + ' Kutztown went 12-1.'],
   ['LT','Fynn McDonald','East Stroudsburg','PSAC','6-8','325','Est. 2','First team All-PSAC East at offensive tackle.', T + ' Biggest frame in this pool.'],
@@ -195,7 +209,7 @@ const NAIA = [
 
 const STARTERS = {
   'G6-LT-S-2027':   { label: 'G6 left tackles and safeties',   level: 'G6',   rows: G6.map(row('G6')) },
-  'D2-LT-S-2027':   { label: 'D2 left tackles and safeties',   level: 'D2',   rows: D2.map(row('D2')) },
-  'NAIA-LT-S-2027': { label: 'NAIA left tackles and safeties', level: 'NAIA', rows: NAIA.map(row('NAIA')) }
+  'D2-LT-S-2027':   { label: 'D2 left tackles and safeties',   level: 'D2',   rows: D2.map(fixOL).map(row('D2')) },
+  'NAIA-LT-S-2027': { label: 'NAIA left tackles and safeties', level: 'NAIA', rows: NAIA.map(fixOL).map(row('NAIA')) }
 };
 module.exports = { STARTERS };

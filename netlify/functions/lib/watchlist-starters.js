@@ -96,11 +96,106 @@ const PFF = {
   "Kyon Conyers": 'kyon-conyers/192406',
   "Jones Thomas": 'jones-thomas/174829'
 };
-const row = ([position, name, school, conference, height, weight, yearsLeft, note, internal]) =>
-  ({ position, name, school, conference, height, weight, yearsLeft, note, internal, status: 'review', level: 'G6',
+const row = level => ([position, name, school, conference, height, weight, yearsLeft, note, internal]) =>
+  ({ position, name, school, conference, height, weight, yearsLeft, note, internal, status: 'review', level,
      pffUrl: PFF[name] ? 'https://www.pff.com/ncaa/players/' + PFF[name] : null });
 
+/* D2 and NAIA pools. Built 2026-12-09 from the 2026 all-conference releases
+   (LSC, PSAC East and West, RMAC, MIAA, NSIC, KCAC, Frontier) and the D2CCA
+   All-Super Region teams. PFF does not grade these levels, so there are no
+   links or grades. Years left uses listed class: Fr 4, R-Fr and So 3,
+   R-So and Jr 2, R-Jr 1. Most releases list "OL" or "DB" without saying
+   tackle or safety; those rows say so in the internal note. */
+const T = 'Listed OT.', OLX = 'Listed OL, not tackle. Confirm he plays left tackle on film.', DBX = 'Listed DB, not safety. Confirm he plays safety on film.';
+const SZ = 'Get size.';
+const D2 = [
+  ['LT','Ishmael Dobson','Kutztown','PSAC','6-7','310','Est. 2','First team All-PSAC East at offensive tackle.', T + ' Kutztown went 12-1.'],
+  ['LT','Fynn McDonald','East Stroudsburg','PSAC','6-8','325','Est. 2','First team All-PSAC East at offensive tackle.', T + ' Biggest frame in this pool.'],
+  ['LT','Varrius Farrell','Slippery Rock','PSAC','','','Est. 3','First team All-PSAC West at offensive tackle as a sophomore.', T + ' ' + SZ + ' Slippery Rock reached the national semifinals.'],
+  ['LT','Cole Kozlowski','West Chester','PSAC','','','Est. 1','Second team All-PSAC East at offensive tackle.', T + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['LT','Lance Becoats Jr.','Lock Haven','PSAC','','','Est. 1','Second team All-PSAC West at offensive tackle.', T + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['LT','Isaiah Mworia','Angelo State','Lone Star','6-4','301','Est. 1','First team All-Lone Star at offensive tackle.', T + ' Roster lists R-Jr.; confirm eligibility.'],
+  ['LT','Miguel Carrizales','Texas A&M-Kingsville','Lone Star','6-3','279','Est. 2','Second team All-Lone Star at offensive tackle.', T + ' Short and light for an SEC tackle.'],
+  ['LT','Kameron Splonski','Western Oregon','Lone Star','6-7','345','Est. 2','Second team All-Lone Star at offensive tackle.', T + ' School site lists him at both 6-7, 345 and 6-3, 280. Confirm.'],
+  ['LT','Jordan Reasonover','Midwestern State','Lone Star','6-5','295','Est. 3','Honorable mention All-Lone Star at offensive tackle as a redshirt freshman.', T],
+  ['LT','Deivi Martinez','UT Permian Basin','Lone Star','','','Est. 2','Honorable mention All-Lone Star at offensive tackle.', T + ' ' + SZ],
+  ['LT','Ian Polk','Eastern New Mexico','Lone Star','','','Est. 3','Honorable mention All-Lone Star at offensive tackle.', T + ' ' + SZ],
+  ['LT','Matthew Leber','Western New Mexico','Lone Star','6-4','280','Est. 3','Honorable mention All-Lone Star at offensive tackle.', T + ' One roster spot lists 6-2.'],
+  ['LT','Michael Cook','Western New Mexico','Lone Star','6-4','270','Est. 3','Honorable mention All-Lone Star at offensive tackle as a redshirt freshman.', T + ' Light. One roster spot lists 5-11; confirm height.'],
+  ['LT','Evin James','CSU Pueblo','RMAC','6-5','280','Est. 2','First team All-RMAC. Second team D2CCA All-Super Region 4.', OLX + ' Light.'],
+  ['LT','Kaleb McCullough','Northwest Missouri','MIAA','','','Est. 2','First team All-MIAA. First team D2CCA All-Super Region 4.', OLX + ' ' + SZ],
+  ['LT','Isaiah Simpson','Ouachita Baptist','GAC','','','Est. 3','Second team D2CCA All-Super Region 4 as a sophomore.', OLX + ' ' + SZ],
+  ['LT','Magnus Wright','Minnesota State','NSIC','','','Est. 3','First team All-NSIC South. First team D2CCA All-Super Region 3 as a sophomore.', OLX + ' ' + SZ],
+  ['LT','Keats Dyslin','Minnesota State','NSIC','','','Est. 2','First team All-NSIC South. Second team D2CCA All-Super Region 3.', OLX + ' ' + SZ],
+  ['LT','Cayden Van Horssen','Augustana (S.D.)','NSIC','','','Est. 3','First team All-NSIC South as a redshirt freshman.', OLX + ' ' + SZ],
+  ['LT','David Lundstrom','Minnesota Duluth','NSIC','','','Est. 2','First team All-NSIC North.', OLX + ' ' + SZ],
+  ['S','Jeremiah Conaway','Texas A&M-Kingsville','Lone Star','6-3','190','Est. 2','First team All-Lone Star at safety. Lone Star Academic Player of the Year.', 'Listed S. Best size at safety in this pool.'],
+  ['S','Miles Hill','West Texas A&M','Lone Star','','','Est. 2','First team All-Lone Star at safety.', 'Listed S. ' + SZ],
+  ['S','Omar Lazcano','Central Washington','Lone Star','','','Est. 2','First team All-Lone Star at safety.', 'Listed S. ' + SZ],
+  ['S','Brycen Lewis','Midwestern State','Lone Star','6-3','195','Est. 2','Second team All-Lone Star at safety.', 'Listed S.'],
+  ['S','Nicholas Butler','UT Permian Basin','Lone Star','','','Est. 3','Second team All-Lone Star at safety. Second team D2CCA All-Super Region 4 as a sophomore.', 'Listed S. ' + SZ],
+  ['S','Jake Potucek','Midwestern State','Lone Star','6-0','185','Est. 3','Honorable mention All-Lone Star at safety.', 'Listed S.'],
+  ['S','Brody Hayes','Washburn','MIAA','','','Est. 3','First team All-MIAA. Second team D2CCA All-Super Region 4 at safety as a sophomore.', 'Listed S on the D2CCA team. ' + SZ],
+  ['S','Jonathan Coleman','Shepherd','PSAC','','','Est. 4','PSAC East Freshman of the Year. First team All-PSAC East.', DBX + ' ' + SZ],
+  ['S',"D'Myo Hunter",'Shepherd','PSAC','','','Est. 3','First team All-PSAC East as a redshirt freshman.', DBX + ' ' + SZ],
+  ['S','Nevan Hopkins','California (Pa.)','PSAC','','','Est. 3','First team All-PSAC West as a sophomore.', DBX + ' ' + SZ],
+  ['S','Owen Suah','Slippery Rock','PSAC','','','Est. 2','First team All-PSAC West.', DBX + ' ' + SZ],
+  ['S','Harold Hill IV','East Stroudsburg','PSAC','5-10','190','Est. 2','First team All-PSAC East.', DBX + ' Height suggests corner.'],
+  ['S','Elijah Motley','West Chester','PSAC','','','Est. 3','Second team All-PSAC East as a redshirt freshman.', DBX + ' ' + SZ],
+  ['S','Reggie Snowden','Shepherd','PSAC','','','Est. 2','Second team All-PSAC East.', DBX + ' ' + SZ],
+  ['S','Nate Deanes','Edinboro','PSAC','','','Est. 2','Second team All-PSAC West.', DBX + ' ' + SZ],
+  ['S','Darian Nelson','California (Pa.)','PSAC','','','Est. 3','Second team All-PSAC West as a sophomore.', DBX + ' ' + SZ],
+  ['S','Malcolm Roy','Clarion','PSAC','','','Est. 3','Second team All-PSAC West as a sophomore.', DBX + ' ' + SZ],
+  ['S','David Fairer','Gannon','PSAC','','','Est. 1','Second team All-PSAC West.', DBX + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['S','Calvin Moore','Minot State','NSIC','','','Est. 2','Second team All-NSIC North.', DBX + ' ' + SZ],
+  ['S','Jermaine Hampton Jr.','Augustana (S.D.)','NSIC','','','Est. 2','Second team All-NSIC South.', DBX + ' ' + SZ]
+];
+const NAIA = [
+  ['LT','Brandon Kjetland','Dakota State (S.D.)','Frontier','','','Est. 2','First team All-Frontier East.', OLX + ' ' + SZ],
+  ['LT',"Shannen O'Brien",'Montana Tech','Frontier','','','Est. 2','First team All-Frontier East. Montana Tech went 12-1.', OLX + ' ' + SZ],
+  ['LT','Zach Tierney','Montana Tech','Frontier','','','Est. 2','First team All-Frontier East.', OLX + ' ' + SZ],
+  ['LT','Dylan Post','Rocky Mountain (Mont.)','Frontier','','','Est. 1','First team All-Frontier East.', OLX + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['LT','Landen Thompson','Dickinson State (N.D.)','Frontier','','','Est. 3','Second team All-Frontier East as a sophomore.', OLX + ' ' + SZ],
+  ['LT','Kyler Stein','College of Idaho','Frontier','','','Est. 3','First team All-Frontier West as a redshirt freshman. College of Idaho was the No. 1 NAIA playoff seed.', OLX + ' ' + SZ],
+  ['LT','Nolan Kim','Simpson (Calif.)','Frontier','','','Est. 3','First team All-Frontier West as a redshirt freshman.', OLX + ' ' + SZ],
+  ['LT','Ryan Fehr','Carroll (Mont.)','Frontier','','','Est. 2','Second team All-Frontier West.', OLX + ' ' + SZ],
+  ['LT','Max Larson','College of Idaho','Frontier','','','Est. 1','Second team All-Frontier West.', OLX + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['LT','Camden Taylor','Eastern Oregon','Frontier','','','Est. 2','Second team All-Frontier West.', OLX + ' ' + SZ],
+  ['LT','Keegun Beims','Tabor','KCAC','','','Est. 2','First team All-KCAC Kessinger Division.', OLX + ' ' + SZ],
+  ['LT','Isaiah Davis','Evangel','KCAC','','','Est. 2','First team All-KCAC Kessinger Division.', OLX + ' ' + SZ],
+  ['LT','Tavano Baptiste','Avila','KCAC','','','Est. 4','First team All-KCAC Kessinger Division as a freshman.', OLX + ' ' + SZ],
+  ['LT','William Linenberger','Ottawa (Kan.)','KCAC','','','Est. 2','Second team All-KCAC Kessinger Division.', OLX + ' ' + SZ],
+  ['LT','Cash Moore','Bethany (Kan.)','KCAC','','','Est. 4','Second team All-KCAC Kessinger Division as a freshman.', OLX + ' ' + SZ],
+  ['LT','Chris Foster','McPherson','KCAC','','','Est. 1','First team All-KCAC Bissell Division.', OLX + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['LT','Jackson Weibling','Friends','KCAC','','','Est. 3','First team All-KCAC Bissell Division as a sophomore.', OLX + ' ' + SZ],
+  ['LT','Jalin Scott',"Saint Mary (Kan.)",'KCAC','','','Est. 2','First team All-KCAC Bissell Division.', OLX + ' ' + SZ],
+  ['LT','Connor Herman','Friends','KCAC','','','Est. 3','Second team All-KCAC Bissell Division as a sophomore.', OLX + ' ' + SZ],
+  ['LT','Samuel Lanza-Ruffino','Kansas Wesleyan','KCAC','','','Est. 2','Second team All-KCAC Bissell Division.', OLX + ' ' + SZ],
+  ['S','Zamarion Manuel','Friends','KCAC','','','Est. 2','First team All-KCAC Bissell Division. NAIA national Defensive Player of the Week (PrestoSports) after two pick-sixes in one game.', DBX + ' ' + SZ],
+  ['S','Chase Thompson','McPherson','KCAC','','','Est. 3','First team All-KCAC Bissell Division as a sophomore.', DBX + ' ' + SZ],
+  ['S','Jackson Meadows','Southwestern (Kan.)','KCAC','','','Est. 1','First team All-KCAC Bissell Division.', DBX + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['S','Jaylan Davis','McPherson','KCAC','','','Est. 3','Second team All-KCAC Bissell Division as a sophomore.', DBX + ' ' + SZ],
+  ['S','Mikah Rocco','Friends','KCAC','','','Est. 3','Second team All-KCAC Bissell Division as a sophomore.', DBX + ' ' + SZ],
+  ['S','Tradarrious Coleman','McPherson','KCAC','','','Est. 2','Second team All-KCAC Bissell Division.', DBX + ' ' + SZ],
+  ['S','Jason Wickliff','Southwestern (Kan.)','KCAC','','','Est. 3','Honorable mention All-KCAC Bissell Division as a sophomore.', DBX + ' ' + SZ],
+  ['S','Brandon King','Tabor','KCAC','','','Est. 2','First team All-KCAC Kessinger Division.', DBX + ' ' + SZ],
+  ['S','Braden Purifoy','Avila','KCAC','','','Est. 3','First team All-KCAC Kessinger Division as a sophomore.', DBX + ' ' + SZ],
+  ['S','Cullen Snow','Evangel','KCAC','','','Est. 2','Second team All-KCAC Kessinger Division.', DBX + ' ' + SZ],
+  ['S','Jaden Lewis','Evangel','KCAC','','','Est. 3','Second team All-KCAC Kessinger Division as a sophomore.', DBX + ' ' + SZ],
+  ['S','Kenneth Spring','Evangel','KCAC','','','Est. 1','Second team All-KCAC Kessinger Division.', DBX + ' ' + SZ + ' R-Jr.; confirm eligibility.'],
+  ['S','Derrick King','Tabor','KCAC','','','Est. 3','Honorable mention All-KCAC Kessinger Division as a redshirt freshman.', DBX + ' ' + SZ],
+  ['S','Dior Evans','Mayville State (N.D.)','Frontier','','','Est. 3','First team All-Frontier East as a sophomore.', DBX + ' ' + SZ],
+  ['S','Ryan Racht','Dickinson State (N.D.)','Frontier','','','Est. 2','Second team All-Frontier East.', DBX + ' ' + SZ],
+  ['S','Jayson Cady','Rocky Mountain (Mont.)','Frontier','','','Est. 3','Second team All-Frontier East as a redshirt freshman. Frontier Defensive Player of the Week in October.', DBX + ' ' + SZ],
+  ['S','Kolbe Coey','Carroll (Mont.)','Frontier','','','Est. 3','First team All-Frontier West as a redshirt freshman.', DBX + ' ' + SZ],
+  ['S','Trey Jorgensen','College of Idaho','Frontier','','','Est. 2','First team All-Frontier West.', DBX + ' ' + SZ],
+  ['S','Connor Dunlea','Montana Western','Frontier','','','Est. 2','Second team All-Frontier West.', DBX + ' ' + SZ],
+  ['S','Antonio Vasquez Williams','Southern Oregon','Frontier','','','Est. 3','Second team All-Frontier West as a sophomore.', DBX + ' ' + SZ]
+];
+
 const STARTERS = {
-  'G6-LT-S-2027': { label: 'G6 left tackles and safeties', level: 'G6', rows: G6.map(row) }
+  'G6-LT-S-2027':   { label: 'G6 left tackles and safeties',   level: 'G6',   rows: G6.map(row('G6')) },
+  'D2-LT-S-2027':   { label: 'D2 left tackles and safeties',   level: 'D2',   rows: D2.map(row('D2')) },
+  'NAIA-LT-S-2027': { label: 'NAIA left tackles and safeties', level: 'NAIA', rows: NAIA.map(row('NAIA')) }
 };
 module.exports = { STARTERS };

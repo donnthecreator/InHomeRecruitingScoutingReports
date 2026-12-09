@@ -1427,7 +1427,7 @@ exports.handler = async (event) => {
         const wl = require('./lib/watchlist'); await wl.ensure(sql);
         const program = String(body.program || '').trim().toUpperCase();
         const lists = await sql`SELECT program_code, count(*)::int AS n FROM program_watchlist GROUP BY program_code ORDER BY program_code`;
-        const starters = Object.keys(wl.STARTERS).map(k => ({ key: k, label: wl.STARTERS[k].label, rows: wl.STARTERS[k].rows }));
+        const starters = Object.keys(wl.STARTERS).map(k => ({ key: k, label: wl.STARTERS[k].label, level: wl.STARTERS[k].level || 'G6', rows: wl.STARTERS[k].rows }));
         return ok({ program, players: program ? await wl.listFor(sql, program) : [], lists, starters, levels: wl.LEVELS });
       }
       case 'addWatchPlayer': {

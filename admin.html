@@ -1939,7 +1939,7 @@ async function loadWatchStarter(i){
   const code = wlCode(), x = WL_STARTERS[i];
   if(!code){ wlSay('Type the program code first.'); document.getElementById('wlProgram').focus(); return; }
   if(!confirm(`Add ${x.rows.length} players to the ${code} list for review? The school will not see them until you show them.`)) return;
-  try{ const r = await api('loadWatchStarter', { program: code, key: x.key }); await renderWatchlist(`${r.added} added to ${code}${r.already ? `, ${r.already} already there and updated` : ''}. Hidden from the school until you show them.`); }
+  try{ const r = await api('loadWatchStarter', { program: code, key: x.key }); if(WL_LEVELS[x.level]) WL_TAB = x.level; await renderWatchlist(`${r.added} added to ${code}${r.already ? `, ${r.already} already there and updated` : ''}. Hidden from the school until you show them.`); }
   catch(e){ wlSay(e.message); }
 }
 async function addWatchPlayer(){

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Film Room Admin | InHome</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0A0A;--ink:#fff;--soft:#CFCFCF;--dim:#A8A8A8;--line:#262626;--card:#141414;--red:#E6232A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header img{height:44px}
+h1{font-family:Anton,sans-serif;font-weight:400;font-size:30px;margin:18px 0 4px;letter-spacing:.3px}
+h2{font-family:Anton,sans-serif;font-weight:400;font-size:20px;margin:0 0 12px;letter-spacing:.3px}
+.lede{color:var(--soft);font-size:14px;line-height:1.5;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
+label{display:block;font-size:13px;font-weight:600;color:var(--soft);margin:12px 0 6px}
+input[type=text],input[type=url],input[type=password],textarea,select{width:100%;background:#0F0F0F;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:500 15px Inter,sans-serif;padding:11px 12px}
+textarea{min-height:90px;resize:vertical;line-height:1.45}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--red);outline-offset:1px}
+.btn{height:44px;padding:0 16px;border-radius:8px;border:none;font:700 14px Inter,sans-serif;cursor:pointer}
+.btn.red{background:var(--red);color:#fff}.btn.light{background:#fff;color:#0A0A0A}.btn.dark{background:#262626;color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.hint{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.4}
+.results{border:1px solid var(--line);border-radius:8px;margin-top:6px;max-height:220px;overflow:auto}
+.results button{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);color:var(--ink);padding:10px 12px;font:500 14px Inter,sans-serif;cursor:pointer}
+.results button:hover{background:#1c1c1c}
+.picked{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0F0F0F;border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.post{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.post:first-child{border-top:none}
+.post .k{flex:none;width:52px;height:52px;border-radius:8px;background:#1F1F1F;display:flex;align-items:center;justify-content:center;font:700 11px Inter,sans-serif;color:var(--soft);text-transform:uppercase}
+.post .body{flex:1;min-width:0;font-size:14px;line-height:1.45}
+.post .meta{font-size:12px;color:var(--dim)}
+.post .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.post .actions button{height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink);font:600 12px Inter,sans-serif;cursor:pointer}
+.tagpin{color:var(--red);font-weight:700}
+.tagoff{color:#FFB547;font-weight:700}
+#gate{max-width:360px;margin:12vh auto 0;padding:0 16px;text-align:center}
+#gate img{width:240px}
+#err,#gerr{color:#FF8A8F;font-size:14px;min-height:18px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#0A0A0A;font-weight:700;font-size:14px;padding:10px 16px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <img src="/inhome-logo.png" alt="InHome" onerror="this.remove()">
+  <h1>Film Room Admin</h1>
+  <p class="lede">Same code as the admin site.</p>
+  <form id="gateForm" style="margin-top:16px">
+    <label for="gcode" class="hide">Admin code</label>
+    <input id="gcode" type="password" placeholder="Admin code" autocomplete="current-password" required>
+    <button class="btn red" style="width:100%;margin-top:10px" type="submit">Enter</button>
+    <div id="gerr" role="alert"></div>
+  </form>
+</div>
+
+<div id="main" class="wrap hide">
+  <header>
+    <img src="/inhome-logo.png" alt="InHome" onerror="this.remove()">
+    <div class="row">
+      <a class="btn dark" href="https://inhomerecruitingapp.netlify.app" target="_blank" rel="noopener" style="display:flex;align-items:center">Open the app</a>
+      <a class="btn dark" href="/admin.html" style="display:flex;align-items:center">Admin</a>
+    </div>
+  </header>
+  <h1>Film Room</h1>
+  <p class="lede">Put content in the coaches' feed by hand. Scout reps with clips and offers you add on a player's profile post on their own; this is for everything else.</p>
+
+  <section class="card" aria-labelledby="newH">
+    <h2 id="newH">New post</h2>
+    <div class="seg" role="group" aria-label="Post type">
+      <button type="button" data-kind="clip" aria-pressed="true">Clip</button>
+      <button type="button" data-kind="take" aria-pressed="false">Take on a player</button>
+      <button type="button" data-kind="post" aria-pressed="false">InHome post</button>
+    </div>
+    <p class="hint" id="kindHint"></p>
+
+    <div id="playerBox">
+      <label for="psearch">Player</label>
+      <div id="pickedBox" class="picked hide"><span id="pickedTxt"></span><button type="button" class="btn dark" style="height:32px" id="unpick">Change</button></div>
+      <input id="psearch" type="text" placeholder="Type a name or school" autocomplete="off">
+      <div id="presults" class="results hide"></div>
+    </div>
+
+    <div id="videoBox">
+      <label for="vfile">Video</label>
+      <input id="vfile" type="file" accept="video/mp4,video/quicktime,video/webm">
+      <p class="hint">Upload a short clip (MP4 or MOV, under 4 MB, about 10 to 20 seconds), or paste a link instead.</p>
+      <label for="vurl">Or a video link</label>
+      <input id="vurl" type="url" placeholder="https://youtube.com/... or an .mp4 link">
+      <p class="hint">YouTube plays right in the feed. Hudl, X and other links show a Watch button.</p>
+    </div>
+
+    <label for="ptitle" id="titleLbl">Label on the clip</label>
+    <input id="ptitle" type="text" maxlength="160" placeholder="Deep ball vs. Thompson">
+
+    <label for="pbody" id="bodyLbl">Your take</label>
+    <textarea id="pbody" maxlength="2000" placeholder="What a coach should see in this rep."></textarea>
+
+    <label for="pauthor">Posted as</label>
+    <input id="pauthor" type="text" maxlength="80" value="Don Lee">
+
+    <label class="row" style="color:var(--ink);font-weight:500;margin-top:14px"><input id="ppin" type="checkbox" style="width:18px;height:18px"> Pin to the top of the feed</label>
+
+    <div class="row" style="margin-top:16px">
+      <button class="btn red" id="postBtn" type="button">Post to the Film Room</button>
+    </div>
+    <div id="err" role="alert"></div>
+  </section>
+
+  <section class="card" aria-labelledby="listH">
+    <div class="row" style="justify-content:space-between"><h2 id="listH" style="margin:0">Your posts</h2><button class="btn dark" id="reload" type="button" style="height:34px">Refresh</button></div>
+    <div id="list" style="margin-top:8px" class="lede">Loading…</div>
+  </section>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+/* Same admin token as admin.html (sessionStorage, per tab, 12 hours). */
+let TOKEN = sessionStorage.getItem('inhome_admin_token') || null;
+let KIND = 'clip', PICK = null;
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
+
+async function api(body){
+  const r = await fetch('/.netlify/functions/film-admin', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + TOKEN }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401){ signOut(); throw new Error(d.error || 'Sign in again'); }
+  if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+function signOut(){ TOKEN = null; try{ sessionStorage.removeItem('inhome_admin_token'); }catch(e){} $('main').classList.add('hide'); $('gate').classList.remove('hide'); }
+
+$('gateForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('gerr').textContent = '';
+  try {
+    const r = await fetch('/.netlify/functions/verify-admin', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code: $('gcode').value.trim() }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.token) throw new Error(d.error || 'Code not recognized.');
+    TOKEN = d.token; sessionStorage.setItem('inhome_admin_token', TOKEN); $('gcode').value = ''; boot();
+  } catch(err){ $('gerr').textContent = err.message; }
+});
+
+const HINTS = {
+  clip: 'A video on a player, with your take under it. Shows full-screen in the feed like a scout rep.',
+  take: 'A written take on a player, no video. Shows as a card in the feed and on his profile.',
+  post: 'An InHome post: a board drop, "need a JUCO OT, who you got", a weekly riser. Player is optional.'
+};
+function setKind(k){
+  KIND = k;
+  document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
+  $('kindHint').textContent = HINTS[k];
+  $('videoBox').classList.toggle('hide', k !== 'clip');
+  $('titleLbl').textContent = k === 'clip' ? 'Label on the clip' : 'Headline';
+  $('ptitle').placeholder = k === 'clip' ? 'Deep ball vs. Thompson' : (k === 'take' ? 'Best get-off in the state' : 'Need a JUCO OT for January');
+  $('bodyLbl').textContent = k === 'post' ? 'Post' : 'Your take';
+  $('playerBox').querySelector('label').textContent = k === 'post' ? 'Player (optional)' : 'Player';
+}
+document.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => setKind(b.dataset.kind)));
+
+let searchT;
+$('psearch').addEventListener('input', () => {
+  clearTimeout(searchT);
+  const q = $('psearch').value.trim();
+  if (q.length < 2){ $('presults').classList.add('hide'); return; }
+  searchT = setTimeout(async () => {
+    try {
+      const d = await api({ action:'search', q });
+      $('presults').innerHTML = (d.prospects || []).length
+        ? d.prospects.map(p => `<button type="button" data-id="${p.id}" data-txt="${esc([p.name, p.position, p.class_year, p.school].filter(Boolean).join(' · '))}">${esc(p.name)} <span style="color:var(--dim)">${esc([p.position, p.class_year, p.school].filter(Boolean).join(' · '))}</span></button>`).join('')
+        : '<div class="hint" style="padding:10px 12px">No player by that name. Add him on the admin site first.</div>';
+      $('presults').classList.remove('hide');
+    } catch(e){}
+  }, 250);
+});
+$('presults').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  PICK = { id: Number(b.dataset.id), txt: b.dataset.txt };
+  $('pickedTxt').textContent = PICK.txt; $('pickedBox').classList.remove('hide');
+  $('psearch').classList.add('hide'); $('presults').classList.add('hide'); $('psearch').value = '';
+});
+$('unpick').addEventListener('click', () => { PICK = null; $('pickedBox').classList.add('hide'); $('psearch').classList.remove('hide'); $('psearch').focus(); });
+
+function readFile(f){
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
+}
+$('postBtn').addEventListener('click', async () => {
+  $('err').textContent = '';
+  const btn = $('postBtn');
+  const f = $('vfile').files[0];
+  const body = { action:'create', kind: KIND, prospectId: PICK ? PICK.id : null, title: $('ptitle').value, body: $('pbody').value, author: $('pauthor').value, pinned: $('ppin').checked };
+  try {
+    if (KIND === 'clip'){
+      if (f){
+        if (f.size > 4 * 1024 * 1024) throw new Error('That video is ' + (f.size/1048576).toFixed(1) + ' MB. Trim it under 4 MB, or upload it to YouTube and paste the link.');
+        body.contentType = f.type || (/\.mov$/i.test(f.name) ? 'video/quicktime' : 'video/mp4');
+        btn.disabled = true; btn.textContent = 'Uploading…';
+        body.dataBase64 = await readFile(f);
+      } else {
+        body.videoUrl = $('vurl').value.trim();
+      }
+    }
+    btn.disabled = true; btn.textContent = 'Posting…';
+    await api(body);
+    toast('Posted to the Film Room');
+    $('ptitle').value = ''; $('pbody').value = ''; $('vfile').value = ''; $('vurl').value = ''; $('ppin').checked = false;
+    loadList();
+  } catch(err){ $('err').textContent = err.message; }
+  btn.disabled = false; btn.textContent = 'Post to the Film Room';
+});
+
+async function loadList(){
+  try {
+    const d = await api({ action:'list' });
+    const rows = d.posts || [];
+    $('list').innerHTML = rows.length ? rows.map(p => `
+      <div class="post">
+        <div class="k">${esc(p.kind)}</div>
+        <div class="body">
+          ${p.pinned ? '<span class="tagpin">PINNED</span> ' : ''}${p.hidden ? '<span class="tagoff">HIDDEN</span> ' : ''}<b>${esc(p.title || p.prospect_name || 'InHome post')}</b>
+          <div class="meta">${esc([p.prospect_name, p.position, p.class_year, p.school].filter(Boolean).join(' · '))}${p.prospect_name ? ' · ' : ''}${esc(p.author || '')} · ${esc(new Date(p.created_at).toLocaleString())}</div>
+          ${p.body ? `<div style="margin-top:4px;color:var(--soft)">${esc(p.body)}</div>` : ''}
+          ${p.video_key ? '<div class="meta">Uploaded video</div>' : (p.video_url ? `<div class="meta"><a href="${esc(p.video_url)}" target="_blank" rel="noopener">${esc(p.video_url)}</a></div>` : '')}
+          <div class="actions">
+            <button type="button" data-act="pin" data-id="${p.id}" data-val="${!p.pinned}">${p.pinned ? 'Unpin' : 'Pin'}</button>
+            <button type="button" data-act="hide" data-id="${p.id}" data-val="${!p.hidden}">${p.hidden ? 'Show in feed' : 'Hide from feed'}</button>
+            <button type="button" data-act="del" data-id="${p.id}">Delete</button>
+          </div>
+        </div>
+      </div>`).join('') : 'Nothing posted by hand yet.';
+  } catch(err){ $('list').textContent = err.message; }
+}
+$('list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = Number(b.dataset.id);
+  try {
+    if (b.dataset.act === 'pin') await api({ action:'update', id, pinned: b.dataset.val === 'true' });
+    if (b.dataset.act === 'hide') await api({ action:'update', id, hidden: b.dataset.val === 'true' });
+    if (b.dataset.act === 'del'){ if (!confirm('Delete this post for good?')) return; await api({ action:'delete', id }); }
+    loadList();
+  } catch(err){ toast(err.message); }
+});
+$('reload').addEventListener('click', loadList);
+
+function boot(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); setKind('clip'); loadList(); }
+if (TOKEN) boot();
+</script>
+</body>
+</html>

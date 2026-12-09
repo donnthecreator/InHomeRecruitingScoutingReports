@@ -136,7 +136,45 @@ exports.handler = async (event) => {
       });
     } catch (e) { console.error('film-room offers:', e.message); }
 
-    posts.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+    /* ---- hand-made posts from film-admin (pinned ones lead the feed) ---- */
+    try {
+      const made = await sql`
+        SELECT f.id, f.kind, f.prospect_id, f.title, f.body, f.author, f.video_key, f.video_url, f.pinned, f.created_at,
+               p.name, p.position, p.class_year, p.school, p.home_state, p.headshot_key,
+               (SELECT max(r.inhome_score) FROM reports r WHERE r.prospect_id = f.prospect_id) AS score
+        FROM film_posts f LEFT JOIN prospects p ON p.id = f.prospect_id
+        WHERE f.hidden = false
+        ORDER BY f.created_at DESC LIMIT 150`;
+      made.forEach(f => {
+        const link = f.video_url || null;
+        const yt = link && (link.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/) || [])[1];
+        const direct = link && /\.(mp4|mov|webm)(\?|$)/i.test(link);
+        const school = f.school || null;
+        posts.push({
+          type: f.kind === 'clip' ? 'clip' : 'note',
+          kind: f.kind,
+          id: 'fp_' + f.id,
+          at: iso(f.created_at),
+          pinned: !!f.pinned,
+          prospectId: f.prospect_id || null,
+          name: f.name || null, position: f.position || null, classYear: f.class_year || null,
+          school, state: f.home_state || null,
+          schoolLogo: logos[schoolKey(school)] || null,
+          headshotUrl: frameUrl(f.headshot_key),
+          score: f.score != null ? Math.round(Number(f.score)) : null,
+          clipUrl: f.video_key ? frameUrl(f.video_key) : (direct ? link : null),
+          youtubeId: yt || null,
+          linkUrl: (!f.video_key && !direct && !yt) ? link : null,
+          situation: f.title || null,
+          title: f.title || null,
+          text: f.body || null,
+          take: (f.kind === 'clip' && f.body) ? { scout: f.author || 'InHome', role: 'InHome', text: f.body } : null,
+          author: f.author || 'InHome'
+        });
+      });
+    } catch (e) { /* film_posts not created until the first hand-made post */ }
+
+    posts.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.at || '').localeCompare(String(a.at || '')));
     return reply(200, { viewer, posts: posts.slice(0, 300) });
   } catch (err) {
     console.error('film-room error:', err);

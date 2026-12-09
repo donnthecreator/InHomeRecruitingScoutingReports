@@ -34,11 +34,15 @@ async function ensure(sql) {
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (program_code, name_key))`;
   await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS internal_note TEXT`;
+  await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS pff_url TEXT`;
   ready = true;
 }
 
 const clean = (v, max) => { const s = String(v == null ? '' : v).trim().slice(0, max); return s || null; };
 const nameKey = (n) => String(n || '').toLowerCase().replace(/[^a-z]/g, '');
+
+/* Only a real PFF address is stored, since admin renders it as a link. */
+const pffLink = (v) => { const s = clean(v, 200); return s && /^https:\/\/(www\.)?pff\.com\/[^\s"'<>]*$/i.test(s) ? s : null; };
 
 /* Adding a player already on the list leaves his row alone, so loading a
    starter twice never undoes an edit. Returns true when a row was added. */
@@ -48,21 +52,31 @@ async function addPlayer(sql, program, p) {
   const status = STATUSES.includes(p.status) ? p.status : 'review';
   const pos = clean(p.position, 8);
   const r = await sql`INSERT INTO program_watchlist
-      (program_code, name, name_key, position, school, conference, height, weight, years_left, note, status, internal_note)
+      (program_code, name, name_key, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url)
     VALUES (${program}, ${name}, ${key}, ${pos && pos.toUpperCase()}, ${clean(p.school, 80)}, ${clean(p.conference, 40)},
-      ${clean(p.height, 10)}, ${clean(p.weight, 10)}, ${clean(p.yearsLeft, 20)}, ${clean(p.note, 300)}, ${status}, ${clean(p.internal, 300)})
+      ${clean(p.height, 10)}, ${clean(p.weight, 10)}, ${clean(p.yearsLeft, 20)}, ${clean(p.note, 300)}, ${status}, ${clean(p.internal, 300)}, ${pffLink(p.pffUrl)})
     ON CONFLICT (program_code, name_key) DO NOTHING RETURNING id`;
+  return r.length > 0;
+}
+
+/* Loading a pool again brings a player's details up to date. His status is
+   never touched, and a same-named player at another school is left alone. */
+async function refreshPlayer(sql, program, p) {
+  const r = await sql`UPDATE program_watchlist SET position = ${p.position}, conference = ${p.conference},
+      height = ${p.height}, weight = ${p.weight}, years_left = ${p.yearsLeft}, note = ${p.note},
+      internal_note = ${p.internal}, pff_url = ${pffLink(p.pffUrl)}, updated_at = now()
+    WHERE program_code = ${program} AND name_key = ${nameKey(p.name)} AND school = ${p.school} RETURNING id`;
   return r.length > 0;
 }
 
 /* Every row, with our own notes. Admin only; the portal feed uses visibleFor. */
 async function listFor(sql, program) {
-  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, internal_note, updated_at
+  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url, updated_at
     FROM program_watchlist WHERE program_code = ${program}
     ORDER BY position, CASE status WHEN 'portal' THEN 0 WHEN 'announced' THEN 1 WHEN 'watch' THEN 2 WHEN 'review' THEN 3 ELSE 4 END, name`;
 }
 
-/* What the school may see: nothing still in review, and never internal_note. */
+/* What the school may see: nothing still in review, and never internal_note or pff_url. */
 async function visibleFor(sql, program) {
   return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, updated_at
     FROM program_watchlist WHERE program_code = ${program} AND status <> 'review'
@@ -71,4 +85,4 @@ async function visibleFor(sql, program) {
 
 const { STARTERS } = require('./watchlist-starters');
 
-module.exports = { ensure, addPlayer, listFor, visibleFor, clean, nameKey, STATUSES, STARTERS };
+module.exports = { ensure, addPlayer, refreshPlayer, pffLink, listFor, visibleFor, clean, nameKey, STATUSES, STARTERS };

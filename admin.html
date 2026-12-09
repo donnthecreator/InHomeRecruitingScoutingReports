@@ -822,6 +822,7 @@
         <div><label class="fl">Years left</label><input type="text" id="wlYrs" placeholder="2"></div>
         <div><label class="fl">Status</label><select id="wlNewStatus"></select></div>
         <div><label class="fl">Note (the school sees this)</label><input type="text" id="wlNote"></div>
+        <div><label class="fl">PFF link (InHome only)</label><input type="text" id="wlPff" placeholder="https://www.pff.com/ncaa/players/..."></div>
       </div>
       <button type="button" class="btn" id="wlAdd" onclick="addWatchPlayer()">Add to watch list</button>
     </div>
@@ -1915,7 +1916,7 @@ async function renderWatchlist(msg){
     host.innerHTML = !code ? '' : (inReview ? `<div style="margin-top:10px;"><button type="button" class="mini-btn go" onclick="publishWatchReview()">Show all ${inReview} in review to school</button></div>` : '') + WL_PLAYERS.map(p => `<div class="row-card" style="margin-top:8px;">
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <div style="flex:1; min-width:200px;"><b>${esc(p.name)}</b> &middot; ${esc(p.position||'')} &middot; ${esc(p.school||'')}
-            <div style="font-size:12px; color:var(--mute); margin-top:3px;">${esc([[p.height,p.weight].filter(Boolean).join(', '), p.years_left ? 'Years left: '+p.years_left : '', p.note].filter(Boolean).join(' | '))}</div>${p.internal_note ? `<div style="font-size:12px; margin-top:4px;"><b>InHome only:</b> ${esc(p.internal_note)}</div>` : ''}</div>
+            <div style="font-size:12px; color:var(--mute); margin-top:3px;">${esc([[p.height,p.weight].filter(Boolean).join(', '), p.years_left ? 'Years left: '+p.years_left : '', p.note].filter(Boolean).join(' | '))}</div>${p.internal_note ? `<div style="font-size:12px; margin-top:4px;"><b>InHome only:</b> ${esc(p.internal_note)}</div>` : ''}${/^https:\/\/(www\.)?pff\.com\//i.test(p.pff_url||'') ? `<div style="font-size:12px; margin-top:6px;"><a href="${esc(p.pff_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--ink); text-decoration:underline; display:inline-block; padding:4px 0;">PFF page<span style="position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);"> for ${esc(p.name)}</span></a></div>` : ''}</div>
           <select aria-label="Status for ${esc(p.name)}" style="width:auto;" onchange="setWatchStatus(${Number(p.id)}, this.value)">${opts(p.status)}</select>
           <button type="button" class="mini-btn danger" onclick="removeWatchPlayer(${Number(p.id)})">Remove</button>
         </div></div>`).join('');
@@ -1925,7 +1926,7 @@ async function loadWatchStarter(i){
   const code = wlCode(), x = WL_STARTERS[i];
   if(!code){ wlSay('Type the program code first.'); document.getElementById('wlProgram').focus(); return; }
   if(!confirm(`Add ${x.rows.length} players to the ${code} list for review? The school will not see them until you show them.`)) return;
-  try{ const r = await api('loadWatchStarter', { program: code, key: x.key }); await renderWatchlist(`${r.added} added to ${code}${r.already ? `, ${r.already} already on the list` : ''}. Hidden from the school until you show them.`); }
+  try{ const r = await api('loadWatchStarter', { program: code, key: x.key }); await renderWatchlist(`${r.added} added to ${code}${r.already ? `, ${r.already} already there and updated` : ''}. Hidden from the school until you show them.`); }
   catch(e){ wlSay(e.message); }
 }
 async function addWatchPlayer(){
@@ -1934,8 +1935,8 @@ async function addWatchPlayer(){
   btn.disabled = true;
   try{
     const name = v('wlName');
-    await api('addWatchPlayer', { program: wlCode(), player: { name, position: v('wlPos'), school: v('wlSchool'), conference: v('wlConf'), height: v('wlHt'), weight: v('wlWt'), yearsLeft: v('wlYrs'), status: v('wlNewStatus'), note: v('wlNote') } });
-    ['wlName','wlSchool','wlConf','wlHt','wlWt','wlYrs','wlNote'].forEach(id => { document.getElementById(id).value = ''; });
+    await api('addWatchPlayer', { program: wlCode(), player: { name, position: v('wlPos'), school: v('wlSchool'), conference: v('wlConf'), height: v('wlHt'), weight: v('wlWt'), yearsLeft: v('wlYrs'), status: v('wlNewStatus'), note: v('wlNote'), pffUrl: v('wlPff') } });
+    ['wlName','wlSchool','wlConf','wlHt','wlWt','wlYrs','wlNote','wlPff'].forEach(id => { document.getElementById(id).value = ''; });
     await renderWatchlist(name + (v('wlNewStatus') === 'review' ? ' added for review. The school cannot see him yet.' : ' added. Live on their portal.'));
   }catch(e){ wlSay(e.message); }
   finally{ btn.disabled = false; }

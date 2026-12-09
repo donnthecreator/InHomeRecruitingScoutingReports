@@ -1435,6 +1435,7 @@ exports.handler = async (event) => {
         const program = String(body.program || '').trim().toUpperCase();
         if (!/^[A-Z0-9-]{4,30}$/.test(program)) return fail(400, 'Choose a program code first');
         if (!wl.nameKey(body.player && body.player.name)) return fail(400, 'Player name required');
+        if (String(body.player.pffUrl || '').trim() && !wl.pffLink(body.player.pffUrl)) return fail(400, 'The PFF link has to start with https://www.pff.com/');
         const added = await wl.addPlayer(sql, program, body.player);
         if (!added) return fail(409, 'He is already on this list');
         return ok({ added: true });
@@ -1446,7 +1447,7 @@ exports.handler = async (event) => {
         if (!/^[A-Z0-9-]{4,30}$/.test(program)) return fail(400, 'Choose a program code first');
         if (!starter) return fail(400, 'No starter list by that name');
         let added = 0;
-        for (const p of starter.rows) { if (await wl.addPlayer(sql, program, p)) added++; }
+        for (const p of starter.rows) { if (await wl.addPlayer(sql, program, p)) added++; else await wl.refreshPlayer(sql, program, p); }
         return ok({ added, already: starter.rows.length - added });
       }
       case 'setWatchStatus': {

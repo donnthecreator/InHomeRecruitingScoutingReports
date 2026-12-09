@@ -166,15 +166,24 @@ exports.handler = async (event) => {
           if (!prog) return fail(400, `Unknown school_key: ${schoolKey}`);
         }
 
+        /* where the offer was reported (X, On3, 247...) and a link to it:
+           the Film Room shows both on the offer post */
+        try { await sql`ALTER TABLE prospect_offers ADD COLUMN IF NOT EXISTS source TEXT`; } catch (e) {}
+        try { await sql`ALTER TABLE prospect_offers ADD COLUMN IF NOT EXISTS source_url TEXT`; } catch (e) {}
+        const offerSource = payload.source ? String(payload.source).trim().toLowerCase().slice(0, 40) : null;
+        const offerUrl = /^https?:\/\//i.test(String(payload.sourceUrl || '').trim()) ? String(payload.sourceUrl).trim().slice(0, 500) : null;
+
         await sql`
           INSERT INTO prospect_offers
-            (prospect_id, school_key, school_other, offer_date, reported_by, note)
+            (prospect_id, school_key, school_other, offer_date, reported_by, note, source, source_url)
           VALUES
             (${prospectId}, ${schoolKey}, ${schoolOther},
-             ${payload.offerDate || null}, ${scout.scout_id}, ${payload.note || null})
+             ${payload.offerDate || null}, ${scout.scout_id}, ${payload.note || null}, ${offerSource}, ${offerUrl})
           ON CONFLICT (prospect_id, COALESCE(school_key, school_other)) DO UPDATE
             SET offer_date = COALESCE(EXCLUDED.offer_date, prospect_offers.offer_date),
-                note       = COALESCE(EXCLUDED.note, prospect_offers.note)`;
+                note       = COALESCE(EXCLUDED.note, prospect_offers.note),
+                source     = COALESCE(EXCLUDED.source, prospect_offers.source),
+                source_url = COALESCE(EXCLUDED.source_url, prospect_offers.source_url)`;
 
         const data = await loadProspect(prospectId);
         return ok({ success: true, ...data });

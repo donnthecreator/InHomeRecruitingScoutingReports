@@ -3111,6 +3111,8 @@ async function shareProfile(prospectId, name, school){
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <input type="text" id="shOfferSchool" placeholder="School (type to search)" list="ppProgList" style="flex:2; min-width:150px;">
           <input type="date" id="shOfferDate" style="flex:1; min-width:130px;">
+          <select id="shOfferSrc" style="flex:1;min-width:110px;"><option value="">Source</option><option value="x">X</option><option value="on3">On3</option><option value="247">247Sports</option><option value="rivals">Rivals</option><option value="instagram">Instagram</option><option value="coach">Coach direct</option><option value="athlete">Athlete</option><option value="parent">Parent</option><option value="scout">InHome scout</option><option value="other">Other</option></select>
+        <input type="url" id="shOfferUrl" placeholder="Link to the post (optional)" style="flex:2;min-width:160px;">
           <button type="button" class="mini-btn go" onclick="shAddOffer(${id}, '${esc(name).replace(/'/g,"\\'")}', '${esc(school||'').replace(/'/g,"\\'")}')">Add</button>
         </div>
       </div>
@@ -3158,7 +3160,7 @@ async function shAddOffer(id, name, school){
   try{
     const res = await fetch('/.netlify/functions/update-prospect', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+TOKEN},
       body: JSON.stringify({ action:'addOffer', prospectId:id, schoolKey: match ? match.school_key : null, schoolOther: match ? null : v,
-                             offerDate: (document.getElementById('shOfferDate')||{}).value || null }) });
+                             offerDate: (document.getElementById('shOfferDate')||{}).value || null, source: (document.getElementById('shOfferSrc')||{}).value || null, sourceUrl: (document.getElementById('shOfferUrl')||{}).value || null }) });
     const d = await res.json().catch(()=>({})); if(!res.ok) throw new Error(d.error || ('HTTP '+res.status));
     toast('Offer added'); shareProfile(id, name, school);
   }catch(err){ toast(err.message); }
@@ -3795,6 +3797,8 @@ function renderProfile(){
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
         <input type="text" id="ppOfferSchool" placeholder="School (type to search)" list="ppProgList" style="flex:2;min-width:160px;">
         <input type="date" id="ppOfferDate" style="flex:1;min-width:130px;">
+        <select id="ppOfferSrc" style="flex:1;min-width:110px;"><option value="">Source</option><option value="x">X</option><option value="on3">On3</option><option value="247">247Sports</option><option value="rivals">Rivals</option><option value="instagram">Instagram</option><option value="coach">Coach direct</option><option value="athlete">Athlete</option><option value="parent">Parent</option><option value="scout">InHome scout</option><option value="other">Other</option></select>
+        <input type="url" id="ppOfferUrl" placeholder="Link to the post (optional)" style="flex:2;min-width:160px;">
         <button type="button" class="mini-btn go" onclick="ppAddOffer()">Add offer</button>
       </div>
     </div>
@@ -3917,9 +3921,9 @@ async function ppAddOffer(){
   const match = progs.find(x => [x.short_name, x.name, x.school_key].filter(Boolean).some(v => String(v).toLowerCase() === name.toLowerCase()));
   try{
     const res = await fetch('/.netlify/functions/update-prospect', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+TOKEN},
-      body: JSON.stringify({ action:'addOffer', prospectId: PP.id, schoolKey: match ? match.school_key : null, schoolOther: match ? null : name, offerDate: document.getElementById('ppOfferDate').value || null }) });
+      body: JSON.stringify({ action:'addOffer', prospectId: PP.id, schoolKey: match ? match.school_key : null, schoolOther: match ? null : name, offerDate: document.getElementById('ppOfferDate').value || null, source: (document.getElementById('ppOfferSrc')||{}).value || null, sourceUrl: (document.getElementById('ppOfferUrl')||{}).value || null }) });
     const d = await res.json().catch(()=>({})); if(!res.ok) throw new Error(d.error||('HTTP '+res.status));
-    document.getElementById('ppOfferSchool').value=''; toast('Offer added'); ppLoadOffersNotes();
+    document.getElementById('ppOfferSchool').value=''; ['ppOfferSrc','ppOfferUrl'].forEach(i=>{const e=document.getElementById(i); if(e) e.value='';}); toast('Offer added'); ppLoadOffersNotes();
   }catch(err){ toast(err.message); }
 }
 async function ppRemoveOffer(offerId){

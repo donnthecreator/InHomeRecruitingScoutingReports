@@ -11,7 +11,7 @@
 ===================================================================== */
 const { neon } = require('@neondatabase/serverless');
 const { logoMap, schoolKey } = require('./lib/logos');
-const { ensure, listFor } = require('./lib/watchlist');
+const { ensure, visibleFor } = require('./lib/watchlist');
 const sql = neon(process.env.DATABASE_URL);
 
 const HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
@@ -21,7 +21,7 @@ exports.handler = async (event) => {
   if (!program) return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ error: 'program required' }) };
   try {
     await ensure(sql);
-    const rows = await listFor(sql, program);
+    const rows = await visibleFor(sql, program);
     const h = event.headers || {};
     const base = `${h['x-forwarded-proto'] || 'https'}://${h['x-forwarded-host'] || h.host || 'inhomecollegescouts.com'}`;
     const logos = rows.length ? await logoMap(sql, base) : {};

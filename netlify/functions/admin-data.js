@@ -1455,6 +1455,15 @@ exports.handler = async (event) => {
         const r = await sql`UPDATE program_watchlist SET status = ${body.status}, updated_at = now() WHERE id = ${Number(body.id) || 0} RETURNING id`;
         return r.length ? ok({ updated: true }) : fail(404, 'He is no longer on this list');
       }
+      case 'publishWatchReview': {
+        const wl = require('./lib/watchlist'); await wl.ensure(sql);
+        const program = String(body.program || '').trim().toUpperCase();
+        const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
+        if (!program || !ids.length) return fail(400, 'Nobody to show');
+        const r = await sql`UPDATE program_watchlist SET status = 'watch', updated_at = now()
+          WHERE program_code = ${program} AND status = 'review' AND id = ANY(string_to_array(${ids.join(',')}, ',')::int[]) RETURNING id`;
+        return ok({ shown: r.length });
+      }
       case 'removeWatchPlayer': {
         const wl = require('./lib/watchlist'); await wl.ensure(sql);
         const r = await sql`DELETE FROM program_watchlist WHERE id = ${Number(body.id) || 0} RETURNING id`;

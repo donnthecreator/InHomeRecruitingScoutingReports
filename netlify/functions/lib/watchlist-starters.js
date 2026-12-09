@@ -97,10 +97,10 @@ const PFF = {
   "Jones Thomas": 'jones-thomas/174829'
 };
 const row = ([position, name, school, conference, height, weight, yearsLeft, note, internal]) =>
-  ({ position, name, school, conference, height, weight, yearsLeft, note, internal, status: 'review',
+  ({ position, name, school, conference, height, weight, yearsLeft, note, internal, status: 'review', level: 'G6',
      pffUrl: PFF[name] ? 'https://www.pff.com/ncaa/players/' + PFF[name] : null });
 
 const STARTERS = {
-  'G6-LT-S-2027': { label: 'G6 left tackles and safeties', rows: G6.map(row) }
+  'G6-LT-S-2027': { label: 'G6 left tackles and safeties', level: 'G6', rows: G6.map(row) }
 };
 module.exports = { STARTERS };

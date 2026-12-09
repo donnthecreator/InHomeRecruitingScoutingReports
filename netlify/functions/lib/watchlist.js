@@ -14,6 +14,15 @@
    admin moves the player to any other status. */
 const STATUSES = ['review', 'watch', 'announced', 'portal', 'committed'];
 
+/* Each list is split by level, one tab per level on the portal. */
+const LEVELS = ['G6', 'D2', 'NAIA'];
+const levelOf = (v) => {
+  const s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s === 'NAIA') return 'NAIA';
+  if (s === 'D2' || s === 'DII' || s === 'DIVISIONII' || s === 'DIVISION2') return 'D2';
+  return 'G6';
+};
+
 let ready = false;
 async function ensure(sql) {
   if (ready) return;
@@ -35,6 +44,7 @@ async function ensure(sql) {
     UNIQUE (program_code, name_key))`;
   await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS internal_note TEXT`;
   await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS pff_url TEXT`;
+  await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS level TEXT NOT NULL DEFAULT 'G6'`;
   ready = true;
 }
 
@@ -52,9 +62,9 @@ async function addPlayer(sql, program, p) {
   const status = STATUSES.includes(p.status) ? p.status : 'review';
   const pos = clean(p.position, 8);
   const r = await sql`INSERT INTO program_watchlist
-      (program_code, name, name_key, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url)
+      (program_code, name, name_key, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url, level)
     VALUES (${program}, ${name}, ${key}, ${pos && pos.toUpperCase()}, ${clean(p.school, 80)}, ${clean(p.conference, 40)},
-      ${clean(p.height, 10)}, ${clean(p.weight, 10)}, ${clean(p.yearsLeft, 20)}, ${clean(p.note, 300)}, ${status}, ${clean(p.internal, 300)}, ${pffLink(p.pffUrl)})
+      ${clean(p.height, 10)}, ${clean(p.weight, 10)}, ${clean(p.yearsLeft, 20)}, ${clean(p.note, 300)}, ${status}, ${clean(p.internal, 300)}, ${pffLink(p.pffUrl)}, ${levelOf(p.level)})
     ON CONFLICT (program_code, name_key) DO NOTHING RETURNING id`;
   return r.length > 0;
 }
@@ -64,25 +74,25 @@ async function addPlayer(sql, program, p) {
 async function refreshPlayer(sql, program, p) {
   const r = await sql`UPDATE program_watchlist SET position = ${p.position}, conference = ${p.conference},
       height = ${p.height}, weight = ${p.weight}, years_left = ${p.yearsLeft}, note = ${p.note},
-      internal_note = ${p.internal}, pff_url = ${pffLink(p.pffUrl)}, updated_at = now()
+      internal_note = ${p.internal}, pff_url = ${pffLink(p.pffUrl)}, level = ${levelOf(p.level)}, updated_at = now()
     WHERE program_code = ${program} AND name_key = ${nameKey(p.name)} AND school = ${p.school} RETURNING id`;
   return r.length > 0;
 }
 
 /* Every row, with our own notes. Admin only; the portal feed uses visibleFor. */
 async function listFor(sql, program) {
-  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url, updated_at
+  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url, level, updated_at
     FROM program_watchlist WHERE program_code = ${program}
     ORDER BY position, CASE status WHEN 'portal' THEN 0 WHEN 'announced' THEN 1 WHEN 'watch' THEN 2 WHEN 'review' THEN 3 ELSE 4 END, name`;
 }
 
 /* What the school may see: nothing still in review, and never internal_note or pff_url. */
 async function visibleFor(sql, program) {
-  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, updated_at
+  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, level, updated_at
     FROM program_watchlist WHERE program_code = ${program} AND status <> 'review'
     ORDER BY position, CASE status WHEN 'portal' THEN 0 WHEN 'announced' THEN 1 WHEN 'watch' THEN 2 ELSE 3 END, name`;
 }
 
 const { STARTERS } = require('./watchlist-starters');
 
-module.exports = { ensure, addPlayer, refreshPlayer, pffLink, listFor, visibleFor, clean, nameKey, STATUSES, STARTERS };
+module.exports = { LEVELS, levelOf, ensure, addPlayer, refreshPlayer, pffLink, listFor, visibleFor, clean, nameKey, STATUSES, STARTERS };

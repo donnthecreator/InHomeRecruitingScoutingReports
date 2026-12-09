@@ -1428,7 +1428,7 @@ exports.handler = async (event) => {
         const program = String(body.program || '').trim().toUpperCase();
         const lists = await sql`SELECT program_code, count(*)::int AS n FROM program_watchlist GROUP BY program_code ORDER BY program_code`;
         const starters = Object.keys(wl.STARTERS).map(k => ({ key: k, label: wl.STARTERS[k].label, rows: wl.STARTERS[k].rows }));
-        return ok({ program, players: program ? await wl.listFor(sql, program) : [], lists, starters });
+        return ok({ program, players: program ? await wl.listFor(sql, program) : [], lists, starters, levels: wl.LEVELS });
       }
       case 'addWatchPlayer': {
         const wl = require('./lib/watchlist'); await wl.ensure(sql);
@@ -1454,6 +1454,12 @@ exports.handler = async (event) => {
         const wl = require('./lib/watchlist'); await wl.ensure(sql);
         if (!wl.STATUSES.includes(body.status)) return fail(400, 'Unknown status');
         const r = await sql`UPDATE program_watchlist SET status = ${body.status}, updated_at = now() WHERE id = ${Number(body.id) || 0} RETURNING id`;
+        return r.length ? ok({ updated: true }) : fail(404, 'He is no longer on this list');
+      }
+      case 'setWatchLevel': {
+        const wl = require('./lib/watchlist'); await wl.ensure(sql);
+        if (!wl.LEVELS.includes(body.level)) return fail(400, 'Unknown level');
+        const r = await sql`UPDATE program_watchlist SET level = ${body.level}, updated_at = now() WHERE id = ${Number(body.id) || 0} RETURNING id`;
         return r.length ? ok({ updated: true }) : fail(404, 'He is no longer on this list');
       }
       case 'publishWatchReview': {

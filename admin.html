@@ -820,6 +820,7 @@
         <div><label class="fl">Height</label><input type="text" id="wlHt" placeholder="6-5"></div>
         <div><label class="fl">Weight</label><input type="text" id="wlWt" placeholder="310"></div>
         <div><label class="fl">Years left</label><input type="text" id="wlYrs" placeholder="2"></div>
+        <div><label class="fl">Level</label><select id="wlLevel"><option value="G6">Group of 6</option><option value="D2">D2</option><option value="NAIA">NAIA</option></select></div>
         <div><label class="fl">Status</label><select id="wlNewStatus"></select></div>
         <div><label class="fl">Note (the school sees this)</label><input type="text" id="wlNote"></div>
         <div><label class="fl">PFF link (InHome only)</label><input type="text" id="wlPff" placeholder="https://www.pff.com/ncaa/players/..."></div>
@@ -1892,7 +1893,9 @@ async function toggleCode(i){
 /* ---------------- PORTAL WATCH LISTS ----------------
    One list per program, shown on its portal under Portal Watch List. */
 const WL_STATUS = { review:'In review, hidden from school', watch:'Watching, not in portal', announced:'Announced he will enter', portal:'In the portal', committed:'Committed elsewhere' };
-let WL_STARTERS = [], WL_PLAYERS = [];
+const WL_LEVELS = { G6:'Group of 6', D2:'D2', NAIA:'NAIA' };
+let WL_STARTERS = [], WL_PLAYERS = [], WL_TAB = 'G6';
+function wlTab(k){ WL_TAB = k; const l = document.getElementById('wlLevel'); if(l) l.value = k; renderWatchlist(); }
 function wlCode(){ return document.getElementById('wlProgram').value.trim().toUpperCase(); }
 function wlCount(code){
   const r = WL_PLAYERS.filter(p => p.status === 'review').length;
@@ -1912,11 +1915,15 @@ async function renderWatchlist(msg){
     document.getElementById('wlCodes').innerHTML = [...codes].sort().map(c => `<option value="${esc(c)}"></option>`).join('');
     document.getElementById('wlStarters').innerHTML = WL_STARTERS.map((x,i) => `<button type="button" class="mini-btn" onclick="loadWatchStarter(${i})">Add ${esc(x.label)} (${x.rows.length})</button>`).join('');
     wlSay(msg || (!code ? 'Type a program code to open its list.' : WL_PLAYERS.length ? wlCount(code) : `Nobody on the ${code} list yet. The tab stays hidden on their portal until you add someone.`));
-    const inReview = WL_PLAYERS.filter(p => p.status === 'review').length;
-    host.innerHTML = !code ? '' : (inReview ? `<div style="margin-top:10px;"><button type="button" class="mini-btn go" onclick="publishWatchReview()">Show all ${inReview} in review to school</button></div>` : '') + WL_PLAYERS.map(p => `<div class="row-card" style="margin-top:8px;">
+    const lv = p => p.level || 'G6', shown = WL_PLAYERS.filter(p => lv(p) === WL_TAB);
+    const inReview = shown.filter(p => p.status === 'review').length;
+    const tabs = `<div class="chip-row" role="group" aria-label="Level" style="gap:6px; margin-top:10px;">` + Object.keys(WL_LEVELS).map(k => `<button type="button" class="mini-btn${k===WL_TAB?' go':''}" aria-pressed="${k===WL_TAB}" onclick="wlTab('${k}')">${WL_LEVELS[k]} (${WL_PLAYERS.filter(p => lv(p) === k).length})</button>`).join('') + `</div>`;
+    const lvOpts = sel => Object.keys(WL_LEVELS).map(k => `<option value="${k}"${k===sel?' selected':''}>${WL_LEVELS[k]}</option>`).join('');
+    host.innerHTML = !code ? '' : tabs + (inReview ? `<div style="margin-top:10px;"><button type="button" class="mini-btn go" onclick="publishWatchReview()">Show all ${inReview} ${WL_LEVELS[WL_TAB]} in review to school</button></div>` : '') + (shown.length ? '' : `<div style="margin-top:10px; font-size:13px; color:var(--mute);">No ${WL_LEVELS[WL_TAB]} players on the ${code} list yet. Add one below with Level set to ${WL_LEVELS[WL_TAB]}.</div>`) + shown.map(p => `<div class="row-card" style="margin-top:8px;">
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <div style="flex:1; min-width:200px;"><b>${esc(p.name)}</b> &middot; ${esc(p.position||'')} &middot; ${esc(p.school||'')}
             <div style="font-size:12px; color:var(--mute); margin-top:3px;">${esc([[p.height,p.weight].filter(Boolean).join(', '), p.years_left ? 'Years left: '+p.years_left : '', p.note].filter(Boolean).join(' | '))}</div>${p.internal_note ? `<div style="font-size:12px; margin-top:4px;"><b>InHome only:</b> ${esc(p.internal_note)}</div>` : ''}${/^https:\/\/(www\.)?pff\.com\//i.test(p.pff_url||'') ? `<div style="font-size:12px; margin-top:6px;"><a href="${esc(p.pff_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--ink); text-decoration:underline; display:inline-block; padding:4px 0;">PFF page<span style="position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);"> for ${esc(p.name)}</span></a></div>` : ''}</div>
+          <select aria-label="Level for ${esc(p.name)}" style="width:auto;" onchange="setWatchLevel(${Number(p.id)}, this.value)">${lvOpts(lv(p))}</select>
           <select aria-label="Status for ${esc(p.name)}" style="width:auto;" onchange="setWatchStatus(${Number(p.id)}, this.value)">${opts(p.status)}</select>
           <button type="button" class="mini-btn danger" onclick="removeWatchPlayer(${Number(p.id)})">Remove</button>
         </div></div>`).join('');
@@ -1935,7 +1942,7 @@ async function addWatchPlayer(){
   btn.disabled = true;
   try{
     const name = v('wlName');
-    await api('addWatchPlayer', { program: wlCode(), player: { name, position: v('wlPos'), school: v('wlSchool'), conference: v('wlConf'), height: v('wlHt'), weight: v('wlWt'), yearsLeft: v('wlYrs'), status: v('wlNewStatus'), note: v('wlNote'), pffUrl: v('wlPff') } });
+    await api('addWatchPlayer', { program: wlCode(), player: { name, position: v('wlPos'), school: v('wlSchool'), conference: v('wlConf'), height: v('wlHt'), weight: v('wlWt'), yearsLeft: v('wlYrs'), status: v('wlNewStatus'), level: v('wlLevel'), note: v('wlNote'), pffUrl: v('wlPff') } });
     ['wlName','wlSchool','wlConf','wlHt','wlWt','wlYrs','wlNote','wlPff'].forEach(id => { document.getElementById(id).value = ''; });
     await renderWatchlist(name + (v('wlNewStatus') === 'review' ? ' added for review. The school cannot see him yet.' : ' added. Live on their portal.'));
   }catch(e){ wlSay(e.message); }
@@ -1945,8 +1952,12 @@ async function setWatchStatus(id, status){
   try{ await api('setWatchStatus', { id, status }); await renderWatchlist('Status saved.'); }
   catch(e){ await renderWatchlist('Status not saved: ' + e.message); }
 }
+async function setWatchLevel(id, level){
+  try{ await api('setWatchLevel', { id, level }); await renderWatchlist(`Moved to ${WL_LEVELS[level]}.`); }
+  catch(e){ await renderWatchlist('Level not saved: ' + e.message); }
+}
 async function publishWatchReview(){
-  const code = wlCode(), rows = WL_PLAYERS.filter(p => p.status === 'review');
+  const code = wlCode(), rows = WL_PLAYERS.filter(p => p.status === 'review' && (p.level || 'G6') === WL_TAB);
   if(!rows.length || !confirm(`Show these ${rows.length} players on the ${code} portal now?\n\n` + rows.map(p => `${p.position}  ${p.name}, ${p.school}`).join('\n'))) return;
   try{ const r = await api('publishWatchReview', { program: code, ids: rows.map(p => p.id) }); await renderWatchlist(`${r.shown} now live on the ${code} portal.`); }
   catch(e){ wlSay(e.message); }

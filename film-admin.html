@@ -119,6 +119,27 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--red);outline-off
     <div id="err" role="alert"></div>
   </section>
 
+  <section class="card" aria-labelledby="invH">
+    <h2 id="invH">Send a player his film link</h2>
+    <p class="lede">He opens it on his phone and walks through the steps: photo, measurables, full game film, then a clip for each item on his position's cut list. Everything he sends waits here for you to approve.</p>
+    <label for="isearch">Player</label>
+    <input id="isearch" type="text" placeholder="Type a name or school" autocomplete="off">
+    <div id="iresults" class="results hide"></div>
+    <div id="invOut" class="hide" style="margin-top:14px">
+      <label for="invText">Text to send him</label>
+      <textarea id="invText" style="min-height:120px"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn light" id="copyInv" type="button">Copy text</button><a class="btn dark" id="openInv" target="_blank" rel="noopener" style="display:flex;align-items:center">Open his link</a></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="revH">
+    <div class="row" style="justify-content:space-between"><h2 id="revH" style="margin:0">To review</h2><button class="btn dark" id="reloadRev" type="button" style="height:34px">Refresh</button></div>
+    <h3 style="font:700 14px Inter,sans-serif;margin:14px 0 4px">Offers players reported</h3>
+    <div id="claims" class="lede">Loading…</div>
+    <h3 style="font:700 14px Inter,sans-serif;margin:18px 0 4px">Film links sent</h3>
+    <div id="invites" class="lede">Loading…</div>
+  </section>
+
   <section class="card" aria-labelledby="listH">
     <div class="row" style="justify-content:space-between"><h2 id="listH" style="margin:0">Your posts</h2><button class="btn dark" id="reload" type="button" style="height:34px">Refresh</button></div>
     <div id="list" style="margin-top:8px" class="lede">Loading…</div>
@@ -229,13 +250,13 @@ async function loadList(){
       <div class="post">
         <div class="k">${esc(p.kind)}</div>
         <div class="body">
-          ${p.pinned ? '<span class="tagpin">PINNED</span> ' : ''}${p.hidden ? '<span class="tagoff">HIDDEN</span> ' : ''}<b>${esc(p.title || p.prospect_name || 'InHome post')}</b>
+          ${p.pinned ? '<span class="tagpin">PINNED</span> ' : ''}${p.source === 'athlete' && p.hidden ? '<span class="tagoff">FROM ATHLETE · NEEDS APPROVAL</span> ' : (p.hidden ? '<span class="tagoff">HIDDEN</span> ' : '')}${p.source === 'athlete' && !p.hidden ? '<span style="color:var(--dim);font-weight:700">FROM ATHLETE</span> ' : ''}<b>${esc(p.title || p.prospect_name || 'InHome post')}</b>
           <div class="meta">${esc([p.prospect_name, p.position, p.class_year, p.school].filter(Boolean).join(' · '))}${p.prospect_name ? ' · ' : ''}${esc(p.author || '')} · ${esc(new Date(p.created_at).toLocaleString())}</div>
           ${p.body ? `<div style="margin-top:4px;color:var(--soft)">${esc(p.body)}</div>` : ''}
-          ${p.video_key ? '<div class="meta">Uploaded video</div>' : (p.video_url ? `<div class="meta"><a href="${esc(p.video_url)}" target="_blank" rel="noopener">${esc(p.video_url)}</a></div>` : '')}
+          ${p.video_key ? `<div class="meta"><a href="/.netlify/functions/frame?key=${encodeURIComponent(p.video_key)}" target="_blank" rel="noopener">Watch uploaded video</a></div>` : (p.video_url ? `<div class="meta"><a href="${esc(p.video_url)}" target="_blank" rel="noopener">${esc(p.video_url)}</a></div>` : '')}
           <div class="actions">
             <button type="button" data-act="pin" data-id="${p.id}" data-val="${!p.pinned}">${p.pinned ? 'Unpin' : 'Pin'}</button>
-            <button type="button" data-act="hide" data-id="${p.id}" data-val="${!p.hidden}">${p.hidden ? 'Show in feed' : 'Hide from feed'}</button>
+            <button type="button" data-act="hide" data-id="${p.id}" data-val="${!p.hidden}"${p.source === 'athlete' && p.hidden ? ' style="border-color:var(--red);color:#fff;background:var(--red)"' : ''}>${p.hidden ? (p.source === 'athlete' ? 'Approve for the feed' : 'Show in feed') : 'Hide from feed'}</button>
             <button type="button" data-act="del" data-id="${p.id}">Delete</button>
           </div>
         </div>
@@ -254,7 +275,62 @@ $('list').addEventListener('click', async (e) => {
 });
 $('reload').addEventListener('click', loadList);
 
-function boot(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); setKind('clip'); loadList(); }
+const APP = 'https://inhomerecruitingapp.netlify.app';
+let isT;
+$('isearch').addEventListener('input', () => {
+  clearTimeout(isT);
+  const q = $('isearch').value.trim();
+  if (q.length < 2){ $('iresults').classList.add('hide'); return; }
+  isT = setTimeout(async () => {
+    try {
+      const d = await api({ action:'search', q });
+      $('iresults').innerHTML = (d.prospects || []).length
+        ? d.prospects.map(p => `<button type="button" data-id="${p.id}">${esc(p.name)} <span style="color:var(--dim)">${esc([p.position, p.class_year, p.school].filter(Boolean).join(' · '))}</span></button>`).join('')
+        : '<div class="hint" style="padding:10px 12px">No player by that name. Add him on the admin site first.</div>';
+      $('iresults').classList.remove('hide');
+    } catch(e){}
+  }, 250);
+});
+$('iresults').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  try {
+    const d = await api({ action:'invite', prospectId: Number(b.dataset.id) });
+    const url = `${APP}/film.html?t=${encodeURIComponent(d.token)}`;
+    const first = String(d.name || '').split(' ')[0] || 'there';
+    $('invText').value = `${first}, this is Don with InHome Recruiting. College coaches are watching film on our app, and I want yours in front of them.\n\nBuild your film profile here, takes about 10 minutes on your phone:\n${url}\n\nIt walks you through it: photo, measurables, your full game film, then short clips for each thing coaches at your position look for.`;
+    $('openInv').href = url;
+    $('invOut').classList.remove('hide'); $('iresults').classList.add('hide'); $('isearch').value = '';
+    loadReview();
+  } catch(err){ toast(err.message); }
+});
+$('copyInv').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('invText').value); toast('Copied'); } catch(e){ $('invText').select(); } });
+
+async function loadReview(){
+  try {
+    const c = await api({ action:'claims' });
+    $('claims').innerHTML = (c.claims || []).length ? c.claims.map(x => `
+      <div class="post"><div class="k">offer</div><div class="body"><b>${esc(x.name)}</b> says <b>${esc(x.school)}</b> offered
+        <div class="meta">${esc(x.source || 'No source given')}${x.url ? ` · <a href="${esc(x.url)}" target="_blank" rel="noopener">see the post</a>` : ''} · ${esc(new Date(x.created_at).toLocaleDateString())}</div>
+        <div class="actions"><button type="button" data-claim="confirmClaim" data-id="${x.id}" style="border-color:var(--red);background:var(--red)">Confirm, post it</button><button type="button" data-claim="dismissClaim" data-id="${x.id}">Dismiss</button></div></div></div>`).join('') : 'Nothing waiting.';
+  } catch(err){ $('claims').textContent = err.message; }
+  try {
+    const d = await api({ action:'invites' });
+    $('invites').innerHTML = (d.invites || []).length ? d.invites.map(x => `
+      <div class="post"><div class="k">${x.status === 'completed' ? 'done' : (x.status === 'started' ? 'open' : 'sent')}</div><div class="body"><b>${esc(x.name)}</b>
+        <div class="meta">${esc([x.position, x.class_year, x.school].filter(Boolean).join(' · '))}</div>
+        <div class="meta">${x.has_photo ? 'Photo ✓' : 'No photo'} · ${x.has_film ? 'Game film ✓' : 'No game film'} · ${x.clips} clip${x.clips === 1 ? '' : 's'}${x.pending ? ` (<b style="color:#FFB547">${x.pending} to approve</b>)` : ''}${x.claims ? ` · ${x.claims} offer${x.claims === 1 ? '' : 's'} to confirm` : ''}</div>
+        <div class="actions"><button type="button" data-copy="${esc(APP + '/film.html?t=' + encodeURIComponent(x.token))}">Copy his link</button></div></div></div>`).join('') : 'No links sent yet.';
+  } catch(err){ $('invites').textContent = err.message; }
+}
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-claim]');
+  if (c){ try { const r = await api({ action: c.dataset.claim, id: Number(c.dataset.id) }); toast(c.dataset.claim === 'confirmClaim' ? (r.matched ? 'Offer posted' : 'Offer posted (school not in the directory, so no logo)') : 'Dismissed'); loadReview(); } catch(err){ toast(err.message); } }
+  const k = e.target.closest('[data-copy]');
+  if (k){ try { await navigator.clipboard.writeText(k.dataset.copy); toast('Link copied'); } catch(err){ prompt('Copy his link', k.dataset.copy); } }
+});
+$('reloadRev').addEventListener('click', () => { loadReview(); loadList(); });
+
+function boot(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); setKind('clip'); loadList(); loadReview(); }
 if (TOKEN) boot();
 </script>
 </body>

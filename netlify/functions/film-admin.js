@@ -59,6 +59,15 @@ async function ensure() {
     pinned BOOLEAN NOT NULL DEFAULT false,
     hidden BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+  await sql`ALTER TABLE film_posts ADD COLUMN IF NOT EXISTS category TEXT`;
+  await sql`ALTER TABLE film_posts ADD COLUMN IF NOT EXISTS source TEXT`;
+  await sql`CREATE TABLE IF NOT EXISTS film_invites (
+    id SERIAL PRIMARY KEY, token TEXT UNIQUE NOT NULL, prospect_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'sent', sent_by TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), opened_at TIMESTAMPTZ, completed_at TIMESTAMPTZ)`;
+  await sql`CREATE TABLE IF NOT EXISTS film_offer_claims (
+    id SERIAL PRIMARY KEY, prospect_id INTEGER NOT NULL, school TEXT NOT NULL, source TEXT, url TEXT,
+    status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
 }
 
 exports.handler = async (event) => {
@@ -127,6 +136,50 @@ exports.handler = async (event) => {
         const [row] = await sql`DELETE FROM film_posts WHERE id = ${id} RETURNING video_key`;
         if (row && row.video_key) { try { await frameStore().delete(row.video_key); } catch (e) {} }
         return ok({ success: true });
+      }
+      /* ---- athlete film links ---- */
+      case 'invite': {
+        const prospectId = parseInt(b.prospectId, 10);
+        if (!prospectId) return fail(400, 'Pick a player');
+        const [p] = await sql`SELECT id, name FROM prospects WHERE id = ${prospectId}`;
+        if (!p) return fail(404, 'Player not found');
+        const [open] = await sql`SELECT token FROM film_invites WHERE prospect_id = ${prospectId} ORDER BY created_at DESC LIMIT 1`;
+        const token = open ? open.token : crypto.randomBytes(16).toString('base64url');
+        if (!open) await sql`INSERT INTO film_invites (token, prospect_id, sent_by) VALUES (${token}, ${prospectId}, 'admin')`;
+        return ok({ token, name: p.name });
+      }
+      case 'invites': {
+        const rows = await sql`
+          SELECT i.token, i.status, i.created_at, i.opened_at, i.completed_at, p.id AS prospect_id, p.name, p.school, p.position, p.class_year,
+                 (p.headshot_key IS NOT NULL) AS has_photo, (COALESCE(p.hudl_link, p.film_link) IS NOT NULL) AS has_film,
+                 (SELECT count(*)::int FROM film_posts f WHERE f.prospect_id = p.id AND f.source = 'athlete') AS clips,
+                 (SELECT count(*)::int FROM film_posts f WHERE f.prospect_id = p.id AND f.source = 'athlete' AND f.hidden) AS pending,
+                 (SELECT count(*)::int FROM film_offer_claims c WHERE c.prospect_id = p.id AND c.status = 'pending') AS claims
+          FROM film_invites i JOIN prospects p ON p.id = i.prospect_id
+          ORDER BY COALESCE(i.completed_at, i.opened_at, i.created_at) DESC LIMIT 200`;
+        return ok({ invites: rows });
+      }
+      case 'claims': {
+        const rows = await sql`SELECT c.*, p.name, p.school FROM film_offer_claims c JOIN prospects p ON p.id = c.prospect_id
+                               WHERE c.status = 'pending' ORDER BY c.created_at DESC LIMIT 200`;
+        return ok({ claims: rows });
+      }
+      case 'confirmClaim':
+      case 'dismissClaim': {
+        const id = parseInt(b.id, 10); if (!id) return fail(400, 'id required');
+        const [c] = await sql`SELECT * FROM film_offer_claims WHERE id = ${id}`;
+        if (!c) return fail(404, 'Not found');
+        if (b.action === 'dismissClaim') { await sql`UPDATE film_offer_claims SET status = 'dismissed' WHERE id = ${id}`; return ok({ success: true }); }
+        const name = String(c.school).trim();
+        const [prog] = await sql`SELECT school_key FROM programs WHERE lower(short_name) = ${name.toLowerCase()} OR lower(name) = ${name.toLowerCase()} OR upper(school_key) = ${name.toUpperCase()} LIMIT 1`;
+        try { await sql`ALTER TABLE prospect_offers ADD COLUMN IF NOT EXISTS source TEXT`; } catch (e) {}
+        try { await sql`ALTER TABLE prospect_offers ADD COLUMN IF NOT EXISTS source_url TEXT`; } catch (e) {}
+        await sql`INSERT INTO prospect_offers (prospect_id, school_key, school_other, reported_by, source, source_url)
+                  VALUES (${c.prospect_id}, ${prog ? prog.school_key : null}, ${prog ? null : name}, 'admin', ${c.source}, ${c.url})
+                  ON CONFLICT (prospect_id, COALESCE(school_key, school_other)) DO UPDATE
+                    SET reported_by = 'admin', source = COALESCE(EXCLUDED.source, prospect_offers.source), source_url = COALESCE(EXCLUDED.source_url, prospect_offers.source_url)`;
+        await sql`UPDATE film_offer_claims SET status = 'confirmed' WHERE id = ${id}`;
+        return ok({ success: true, matched: !!prog });
       }
       default:
         return fail(400, 'Unknown action');

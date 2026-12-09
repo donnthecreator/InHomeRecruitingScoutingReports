@@ -23,10 +23,10 @@ function siteBase(event){
 const nameKey = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 /* Levels the Production Market understands. HS is the default; anything
    else is more specific and wins when rows disagree. FBS/FCS/D2 are
-   enrolled college players: production tracking only, never on a
+   enrolled college players (D3 and NAIA too): production tracking only, never on a
    program's prospect board. */
-const LEVELS = new Set(['HS', 'JUCO', 'D2', 'FCS', 'FBS']);
-const COLLEGE_LEVELS = new Set(['D2', 'FCS', 'FBS']);
+const LEVELS = new Set(['HS', 'JUCO', 'D2', 'D3', 'NAIA', 'FCS', 'FBS']);
+const COLLEGE_LEVELS = new Set(['D2', 'D3', 'NAIA', 'FCS', 'FBS']);
 /* "No. 13 Itawamba CC", "Itawamba Community College", "ITAWAMBA CC" are one school. */
 const schoolKey = (s) => String(s || '').toLowerCase()
   .replace(/^no\.?\s*\d+\s*/, '')

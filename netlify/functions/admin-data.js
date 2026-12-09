@@ -489,6 +489,32 @@ exports.handler = async (event) => {
         return ok({ success: true });
       }
 
+      /* One season line per 1,000-yard receiver (D2, D3, NAIA) into the
+         Production Market. Safe to press twice: a player who already has
+         this season line is skipped. */
+      case 'loadProductionLeaders': {
+        const pl = require('./lib/production-leaders');
+        const only = String(body.level || '').toUpperCase();
+        await sql`ALTER TABLE player_performances ADD COLUMN IF NOT EXISTS grade NUMERIC`;
+        await sql`ALTER TABLE player_performances ADD COLUMN IF NOT EXISTS portal_status TEXT`;
+        let added = 0, already = 0;
+        for (const r of pl.marketRows()) {
+          if (only && r.level !== only) continue;
+          const nk = String(r.name).toLowerCase().replace(/[^a-z]/g, '');
+          const [dup] = await sql`SELECT id FROM player_performances
+            WHERE lower(regexp_replace(name, '[^A-Za-z]', '', 'g')) = ${nk}
+              AND performance_date = ${r.performance_date}::date
+              AND COALESCE(stat_line, '') = ${r.stat_line} LIMIT 1`;
+          if (dup) { already++; continue; }
+          await sql`INSERT INTO player_performances
+              (name, level, position, class_year, school, stat_line, source_link, performance_date, grade)
+            VALUES (${r.name}, ${r.level}, ${r.position}, ${r.class_year}, ${r.school}, ${r.stat_line},
+                    ${r.source_link}, ${r.performance_date}, ${r.grade})`;
+          added++;
+        }
+        return ok({ added, already });
+      }
+
       case 'createPerformance': {
         const { name, level, position, class_year, school, stat_line, source_link, performance_date } = body;
         if (!name) return fail(400, 'name required');

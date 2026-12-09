@@ -15,11 +15,12 @@
 const STATUSES = ['review', 'watch', 'announced', 'portal', 'committed'];
 
 /* Each list is split by level, one tab per level on the portal. */
-const LEVELS = ['G6', 'D2', 'NAIA'];
+const LEVELS = ['G6', 'D2', 'D3', 'NAIA'];
 const levelOf = (v) => {
   const s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (s === 'NAIA') return 'NAIA';
   if (s === 'D2' || s === 'DII' || s === 'DIVISIONII' || s === 'DIVISION2') return 'D2';
+  if (s === 'D3' || s === 'DIII' || s === 'DIVISIONIII' || s === 'DIVISION3') return 'D3';
   return 'G6';
 };
 

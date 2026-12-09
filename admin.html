@@ -518,7 +518,7 @@
       <div class="sub">Every player in the system, one list. Scouted, on a program board, in the performance log, or submitted through the public page. Tap a name anywhere in admin to open his profile.</div>
       <div class="tools" style="margin-top:12px;">
         <input type="text" id="plSearch" placeholder="Search name, school, state, board code" oninput="renderPlayers(true)">
-        <select id="plLevel" onchange="renderPlayers(true)"><option value="">All levels</option><option value="HS">HS</option><option value="JUCO">JUCO</option><option value="FBS">FBS</option><option value="FCS">FCS</option><option value="D2">D2</option><option value="College">College (legacy)</option></select>
+        <select id="plLevel" onchange="renderPlayers(true)"><option value="">All levels</option><option value="HS">HS</option><option value="JUCO">JUCO</option><option value="FBS">FBS</option><option value="FCS">FCS</option><option value="D2">D2</option><option value="D3">D3</option><option value="NAIA">NAIA</option><option value="College">College (legacy)</option></select>
         <select id="plPos" onchange="renderPlayers(true)"><option value="">All positions</option></select>
         <select id="plHas" onchange="renderPlayers(true)">
           <option value="">Any status</option><option value="report">Has a report</option><option value="noreport">No report yet</option>
@@ -619,11 +619,22 @@
     </div>
 
     <div class="panel">
+      <h3>2026 production leaders</h3>
+      <div class="sub">Every 1,000-yard receiver in 2026 at D2 (16), D3 (24) and NAIA (14), from the NCAA and NAIA national stat leaders through Dec. 5. Each goes on the Production Market as one season line, graded on his per-game averages with the same formula as a box score. Pressing it twice adds nobody twice.</div>
+      <div class="chip-row" style="gap:6px;">
+        <button type="button" class="mini-btn go" onclick="loadProdLeaders('')">Load all 54</button>
+        <button type="button" class="mini-btn" onclick="loadProdLeaders('D2')">D2 only</button>
+        <button type="button" class="mini-btn" onclick="loadProdLeaders('D3')">D3 only</button>
+        <button type="button" class="mini-btn" onclick="loadProdLeaders('NAIA')">NAIA only</button>
+      </div>
+      <div id="prodLeadersMsg" style="margin-top:8px; font-size:13px; color:var(--mute);"></div>
+    </div>
+    <div class="panel">
       <h3>Log a Performance</h3>
       <div class="sub">JUCO stat lines, standout high school games, and enrolled college production. Paste the link so the numbers stay verifiable.</div>
       <div class="grid2">
         <div><label class="fl">Player Name</label><input type="text" id="pName" placeholder="First Last"></div>
-        <div><label class="fl">Level</label><select id="pLevel" onchange="syncPortalRow()"><option value="JUCO">JUCO</option><option value="HS">High School</option><option value="FBS">FBS</option><option value="FCS">FCS</option><option value="D2">D2</option></select></div>
+        <div><label class="fl">Level</label><select id="pLevel" onchange="syncPortalRow()"><option value="JUCO">JUCO</option><option value="HS">High School</option><option value="FBS">FBS</option><option value="FCS">FCS</option><option value="D2">D2</option><option value="D3">D3</option><option value="NAIA">NAIA</option></select></div>
       </div>
       <div class="grid3">
         <div><label class="fl">Position</label><select id="pPos" onchange="renderStatBoxes()"></select></div>
@@ -777,7 +788,7 @@
       <div class="sub">Every player on the Production Market, JUCO and transfer candidates included, exactly as coaches see it. Price is the latest game grade, change is versus the game before. Built from the Performance log; nothing to enter here.</div>
       <div class="tools" style="margin-top:12px;">
         <input type="text" id="mkSearch" placeholder="Search name or school" oninput="renderMarket()">
-        <select id="mkLevel" onchange="renderMarket()"><option value="">All levels</option><option value="HS">High school</option><option value="JUCO">JUCO</option><option value="FBS">FBS</option><option value="FCS">FCS</option><option value="D2">D2</option></select>
+        <select id="mkLevel" onchange="renderMarket()"><option value="">All levels</option><option value="HS">High school</option><option value="JUCO">JUCO</option><option value="FBS">FBS</option><option value="FCS">FCS</option><option value="D2">D2</option><option value="D3">D3</option><option value="NAIA">NAIA</option></select>
         <select id="mkPos" onchange="renderMarket()"><option value="">All positions</option></select>
         <select id="mkSort" onchange="renderMarket()"><option value="price">Highest grade</option><option value="up">Biggest riser</option><option value="down">Biggest faller</option><option value="games">Most games</option><option value="name">Name</option></select>
         <button type="button" class="mini-btn" onclick="MK=null; renderMarket()">Refresh</button>
@@ -820,7 +831,7 @@
         <div><label class="fl">Height</label><input type="text" id="wlHt" placeholder="6-5"></div>
         <div><label class="fl">Weight</label><input type="text" id="wlWt" placeholder="310"></div>
         <div><label class="fl">Years left</label><input type="text" id="wlYrs" placeholder="2"></div>
-        <div><label class="fl">Level</label><select id="wlLevel"><option value="G6">Group of 6</option><option value="D2">D2</option><option value="NAIA">NAIA</option></select></div>
+        <div><label class="fl">Level</label><select id="wlLevel"><option value="G6">Group of 6</option><option value="D2">D2</option><option value="D3">D3</option><option value="NAIA">NAIA</option></select></div>
         <div><label class="fl">Status</label><select id="wlNewStatus"></select></div>
         <div><label class="fl">Note (the school sees this)</label><input type="text" id="wlNote"></div>
         <div><label class="fl">PFF link (InHome only)</label><input type="text" id="wlPff" placeholder="https://www.pff.com/ncaa/players/..."></div>
@@ -1893,7 +1904,7 @@ async function toggleCode(i){
 /* ---------------- PORTAL WATCH LISTS ----------------
    One list per program, shown on its portal under Portal Watch List. */
 const WL_STATUS = { review:'In review, hidden from school', watch:'Watching, not in portal', announced:'Announced he will enter', portal:'In the portal', committed:'Committed elsewhere' };
-const WL_LEVELS = { G6:'Group of 6', D2:'D2', NAIA:'NAIA' };
+const WL_LEVELS = { G6:'Group of 6', D2:'D2', D3:'D3', NAIA:'NAIA' };
 let WL_STARTERS = [], WL_PLAYERS = [], WL_TAB = 'G6';
 function wlTab(k){ WL_TAB = k; const l = document.getElementById('wlLevel'); if(l) l.value = k; renderWatchlist(); }
 function wlCode(){ return document.getElementById('wlProgram').value.trim().toUpperCase(); }
@@ -4914,8 +4925,18 @@ function assignFromPerf(id){
 }
 
 
+async function loadProdLeaders(level){
+  const el = document.getElementById('prodLeadersMsg');
+  el.textContent = 'Loading...';
+  try{
+    const r = await api('loadProductionLeaders', { level });
+    el.textContent = `${r.added} added to the Production Market${r.already ? `, ${r.already} already there` : ''}.`;
+    await loadAll();
+  }catch(err){ el.textContent = 'Could not load: ' + err.message; }
+}
+
 function renderPerfChips(){
-  const opts = ['All','HS','JUCO','FBS','FCS','D2'];
+  const opts = ['All','HS','JUCO','FBS','FCS','D2','D3','NAIA'];
   document.getElementById('perfLevelChips').innerHTML = opts.map(k=>
     `<button type="button" class="chip ${k===perfLevelFilter?'on':''}" onclick="setPerfLevel('${k}')">${k==='HS'?'High School':k}</button>`).join('');
 }
@@ -4923,7 +4944,7 @@ function setPerfLevel(l){ perfLevelFilter = l; renderPerfChips(); renderPerf(); 
 
 /* Enrolled college players. They are tracked for production only and are
    never added to a program's prospect board. */
-const COLLEGE_LEVELS = ['FBS','FCS','D2'];
+const COLLEGE_LEVELS = ['FBS','FCS','D2','D3','NAIA'];
 function syncPortalRow(){
   const row = document.getElementById('portalRow');
   if(!row) return;

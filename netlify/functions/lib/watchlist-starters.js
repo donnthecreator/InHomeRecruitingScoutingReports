@@ -212,4 +212,5 @@ const STARTERS = {
   'D2-LT-S-2027':   { label: 'D2 left tackles and safeties',   level: 'D2',   rows: D2.map(fixOL).map(row('D2')) },
   'NAIA-LT-S-2027': { label: 'NAIA left tackles and safeties', level: 'NAIA', rows: NAIA.map(fixOL).map(row('NAIA')) }
 };
+Object.assign(STARTERS, require('./production-leaders').STARTERS);
 module.exports = { STARTERS };

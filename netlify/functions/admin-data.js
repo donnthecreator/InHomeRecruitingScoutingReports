@@ -1079,9 +1079,14 @@ exports.handler = async (event) => {
 
         /* Attach to the existing program row when one matches, so the code
            inherits its conference, division, colour and logo. */
-        const [existing] = await sql`SELECT school_key, name, short_name, division FROM programs
+        /* access_code has to be selected here: without it every school
+           looks code-less below and a person's code replaces the program's.
+           Clones share the school's name and have a longer key, so the
+           shortest key is the program's own row. */
+        const [existing] = await sql`SELECT school_key, name, short_name, division, access_code FROM programs
           WHERE lower(regexp_replace(COALESCE(short_name,name),'[^A-Za-z0-9]','','g')) = lower(regexp_replace(${school},'[^A-Za-z0-9]','','g'))
-             OR lower(school_key) = lower(${school}) LIMIT 1`;
+             OR lower(school_key) = lower(${school})
+          ORDER BY length(school_key), school_key LIMIT 1`;
 
         if (existing) {
           /* A second person at the same program needs their own row, since
@@ -1107,8 +1112,10 @@ exports.handler = async (event) => {
       case 'revokeAccessCode': {
         const key = String(body.school_key || '').trim();
         if (!key) return fail(400, 'school_key required');
-        await sql`UPDATE programs SET active = false WHERE school_key = ${key}`;
-        return ok({ revoked: true, schoolKey: key });
+        const on = body.restore === true;
+        const r = await sql`UPDATE programs SET active = ${on} WHERE school_key = ${key} RETURNING school_key`;
+        if (!r.length) return fail(404, 'That code no longer exists');
+        return ok({ revoked: !on, restored: on, schoolKey: key });
       }
 
       /* Put a program's list on its portal board. Rows come from the

@@ -24,6 +24,9 @@ const HEADERS = {
   'Access-Control-Allow-Origin': '*'
 };
 
+/* A code issued to one person at a school is its own row, keyed
+   <school>_<code>. Those rows are skipped in every query below: they would
+   list the school twice, and the key itself would give the code away. */
 exports.handler = async (event) => {
   const params   = event.queryStringParameters || {};
   const q        = (params.q || '').trim();
@@ -36,27 +39,27 @@ exports.handler = async (event) => {
     if (divisions && q) {
       rows = await sql`
         SELECT school_key, name, short_name, conference, division, espn_logo_id, primary_color, is_client
-        FROM programs
+        FROM (SELECT * FROM programs WHERE access_code IS NULL OR right(school_key, length(access_code) + 1) <> '_' || lower(access_code)) programs
         WHERE active AND division = ANY(${divisions})
           AND (name ILIKE ${'%' + q + '%'} OR short_name ILIKE ${'%' + q + '%'} OR school_key ILIKE ${q + '%'})
         ORDER BY division, short_name NULLS LAST, name`;
     } else if (divisions) {
       rows = await sql`
         SELECT school_key, name, short_name, conference, division, espn_logo_id, primary_color, is_client
-        FROM programs
+        FROM (SELECT * FROM programs WHERE access_code IS NULL OR right(school_key, length(access_code) + 1) <> '_' || lower(access_code)) programs
         WHERE active AND division = ANY(${divisions})
         ORDER BY division, short_name NULLS LAST, name`;
     } else if (q) {
       rows = await sql`
         SELECT school_key, name, short_name, conference, division, espn_logo_id, primary_color, is_client
-        FROM programs
+        FROM (SELECT * FROM programs WHERE access_code IS NULL OR right(school_key, length(access_code) + 1) <> '_' || lower(access_code)) programs
         WHERE active
           AND (name ILIKE ${'%' + q + '%'} OR short_name ILIKE ${'%' + q + '%'} OR school_key ILIKE ${q + '%'})
         ORDER BY division, short_name NULLS LAST, name`;
     } else {
       rows = await sql`
         SELECT school_key, name, short_name, conference, division, espn_logo_id, primary_color, is_client
-        FROM programs
+        FROM (SELECT * FROM programs WHERE access_code IS NULL OR right(school_key, length(access_code) + 1) <> '_' || lower(access_code)) programs
         WHERE active
         ORDER BY division, short_name NULLS LAST, name`;
     }

@@ -790,15 +790,15 @@
   <div class="pane" id="paneBoard">
     <div class="panel">
       <h3>Access codes</h3>
-      <div class="sub">The code a staff types to unlock a full profile, and to open the coach portal. Issue one per person when you want to know who opened what; the profile footer names whoever's code was used.</div>
+      <div class="sub">Unlocks full player profiles when a staff opens a profile link. Issue one per person at a school and it is added alongside the school's own code. To give a coach his own portal sign-in, use the Coaches tab.</div>
       <div class="tools" style="margin-top:12px; flex-wrap:wrap;">
-        <input type="text" id="acSchool" placeholder="Program, e.g. Georgia" style="min-width:160px;">
+        <input type="text" id="acSchool" placeholder="Program, e.g. Georgia" aria-label="Program" oninput="drawCodes()" style="min-width:160px;">
         <input type="text" id="acHolder" placeholder="Person (optional), e.g. Jalen Harris" style="min-width:180px;">
         <input type="text" id="acCode" placeholder="CODE" style="max-width:140px; text-transform:uppercase; letter-spacing:.12em;">
         <button type="button" class="mini-btn go" onclick="issueCode()">Issue code</button>
       </div>
       <div id="acStatus" style="margin-top:10px; font-size:13px; min-height:18px;"></div>
-      <div id="acList" style="margin-top:12px;"></div>
+      <div id="acList" style="margin-top:12px; max-height:360px; overflow:auto;"></div>
     </div>
 
     <div class="panel">
@@ -1426,7 +1426,7 @@ function switchTab(t){
     if(pane) pane.classList.toggle('on', k===t);
   });
   focusPane(t);
-  if(t==='board'){ renderWatchlist(); if(typeof loadCodes === 'function') loadCodes(); }
+  if(t==='board'){ renderWatchlist(); loadCodes(); }
   if(t==='players') renderPlayers();
   if(t==='intake'){ renderIntake(); renderScoutRequests(); renderPortalRequests(); }
   if(t==='coaches') renderCoaches();
@@ -1848,6 +1848,45 @@ const BOARD_DATA = [
 ["Kamari Frazier","H","Lithia Springs HS","GA","5' 8\"","158"],
 ["Kaden Grigsby","H","Nashville Christian HS","TN","5' 11\"","175"]
 ];
+
+/* ---------------- ACCESS CODES ----------------
+   Codes live on the programs table. The Program box doubles as a filter
+   for the list below it. */
+let CODES = [];
+function acSay(m, color){ const st = document.getElementById('acStatus'); st.style.color = color || 'var(--mute)'; st.textContent = m || ''; }
+async function issueCode(){
+  const el = id => document.getElementById(id);
+  const school = el('acSchool').value.trim(), holder = el('acHolder').value.trim(), code = el('acCode').value.trim().toUpperCase();
+  if(!school || !code){ acSay('Program and code are both required.', '#FF7D7D'); return; }
+  acSay('Issuing...');
+  try{
+    const d = await api('issueAccessCode', { school, holder, code });
+    el('acCode').value = ''; el('acHolder').value = '';
+    acSay(`${d.code} issued to ${d.holder ? d.holder + ' at ' + d.program : d.program}.${d.created ? ' That school was not in the directory, so it was added. Check the spelling.' : ''}`, 'var(--good)');
+    loadCodes();
+  }catch(err){ acSay(err.message, '#FF7D7D'); }
+}
+async function loadCodes(){
+  try{ CODES = (await api('listAccessCodes', {})).codes || []; drawCodes(); }
+  catch(err){ document.getElementById('acList').innerHTML = '<div class="sub">Could not load codes: ' + esc(err.message) + '</div>'; }
+}
+function drawCodes(){
+  const q = document.getElementById('acSchool').value.trim().toLowerCase();
+  const rows = CODES.map((c,i) => [c,i]).filter(([c]) => !q || [c.name, c.short_name, c.holder, c.access_code].some(v => String(v||'').toLowerCase().includes(q)));
+  document.getElementById('acList').innerHTML = rows.length ? rows.map(([c,i]) => `
+    <div class="row-card" style="margin-top:8px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+      <div style="flex:1; min-width:150px;"><b>${esc(c.holder || c.short_name || c.name)}</b>
+        <div style="font-size:12px; color:var(--mute);">${esc([c.holder ? (c.short_name || c.name) : '', c.division, c.active ? '' : 'Revoked'].filter(Boolean).join(' | '))}</div></div>
+      <div style="font-weight:700; letter-spacing:.06em;${c.active ? '' : ' text-decoration:line-through; color:var(--mute);'}">${esc(c.access_code)}</div>
+      <button type="button" class="mini-btn${c.active ? ' danger' : ''}" onclick="toggleCode(${i})">${c.active ? 'Revoke' : 'Restore'}</button>
+    </div>`).join('') : `<div class="sub">${CODES.length ? 'No codes match that program yet.' : 'No codes issued yet.'}</div>`;
+}
+async function toggleCode(i){
+  const c = CODES[i]; if(!c) return;
+  if(c.active && !confirm(`Revoke ${c.access_code} (${c.holder || c.short_name || c.name})? It stops unlocking full profiles.${c.holder ? '' : ' This is the school\'s own code, so scouts also lose the school from their program lists.'} You can restore it here.`)) return;
+  try{ await api('revokeAccessCode', { school_key: c.school_key, restore: !c.active }); acSay(c.access_code + (c.active ? ' revoked.' : ' restored.'), 'var(--good)'); loadCodes(); }
+  catch(err){ acSay(err.message, '#FF7D7D'); }
+}
 
 /* ---------------- PORTAL WATCH LISTS ----------------
    One list per program, shown on its portal under Portal Watch List. */

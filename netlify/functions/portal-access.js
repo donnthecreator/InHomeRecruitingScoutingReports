@@ -36,7 +36,8 @@ exports.handler = async (event) => {
         SELECT school_key, name, short_name, conference, division, espn_logo_id, primary_color, access_code
         FROM programs
         WHERE school_key = ${sk} OR lower(name) = ${String(u.school).toLowerCase()} OR lower(short_name) = ${String(u.school).toLowerCase()}
-        LIMIT 1`;
+        ORDER BY length(school_key), school_key
+        LIMIT 1`;   /* shortest key = the program's own row, not a person's code */
       program = rows[0] || null;
     }
     /* Any board already stored under a code for this school. */

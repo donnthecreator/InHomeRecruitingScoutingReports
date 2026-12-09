@@ -1413,6 +1413,47 @@ exports.handler = async (event) => {
         return ok({ removed: rows.length });
       }
 
+      /* ---------- transfer portal watch lists (per program) ----------
+         Separate from program_prospects: the Prospect Board is the list
+         the school gave us, this is the list we are building for them. */
+      case 'listWatchlist': {
+        const wl = require('./lib/watchlist'); await wl.ensure(sql);
+        const program = String(body.program || '').trim().toUpperCase();
+        const lists = await sql`SELECT program_code, count(*)::int AS n FROM program_watchlist GROUP BY program_code ORDER BY program_code`;
+        const starters = Object.keys(wl.STARTERS).map(k => ({ key: k, label: wl.STARTERS[k].label, rows: wl.STARTERS[k].rows }));
+        return ok({ program, players: program ? await wl.listFor(sql, program) : [], lists, starters });
+      }
+      case 'addWatchPlayer': {
+        const wl = require('./lib/watchlist'); await wl.ensure(sql);
+        const program = String(body.program || '').trim().toUpperCase();
+        if (!/^[A-Z0-9-]{4,30}$/.test(program)) return fail(400, 'Choose a program code first');
+        if (!wl.nameKey(body.player && body.player.name)) return fail(400, 'Player name required');
+        const added = await wl.addPlayer(sql, program, body.player);
+        if (!added) return fail(409, 'He is already on this list');
+        return ok({ added: true });
+      }
+      case 'loadWatchStarter': {
+        const wl = require('./lib/watchlist'); await wl.ensure(sql);
+        const program = String(body.program || '').trim().toUpperCase();
+        const starter = Object.prototype.hasOwnProperty.call(wl.STARTERS, String(body.key)) ? wl.STARTERS[body.key] : null;
+        if (!/^[A-Z0-9-]{4,30}$/.test(program)) return fail(400, 'Choose a program code first');
+        if (!starter) return fail(400, 'No starter list by that name');
+        let added = 0;
+        for (const p of starter.rows) { if (await wl.addPlayer(sql, program, p)) added++; }
+        return ok({ added, already: starter.rows.length - added });
+      }
+      case 'setWatchStatus': {
+        const wl = require('./lib/watchlist'); await wl.ensure(sql);
+        if (!wl.STATUSES.includes(body.status)) return fail(400, 'Unknown status');
+        const r = await sql`UPDATE program_watchlist SET status = ${body.status}, updated_at = now() WHERE id = ${Number(body.id) || 0} RETURNING id`;
+        return r.length ? ok({ updated: true }) : fail(404, 'He is no longer on this list');
+      }
+      case 'removeWatchPlayer': {
+        const wl = require('./lib/watchlist'); await wl.ensure(sql);
+        const r = await sql`DELETE FROM program_watchlist WHERE id = ${Number(body.id) || 0} RETURNING id`;
+        return ok({ removed: r.length });
+      }
+
       case 'deletePerformance': {
         const { id } = body;
         if (!id) return fail(400, 'id required');

@@ -1473,7 +1473,8 @@ exports.handler = async (event) => {
       }
       case 'removeWatchPlayer': {
         const wl = require('./lib/watchlist'); await wl.ensure(sql);
-        const r = await sql`DELETE FROM program_watchlist WHERE id = ${Number(body.id) || 0} RETURNING id`;
+        const r = await sql`DELETE FROM program_watchlist WHERE id = ${Number(body.id) || 0} RETURNING id, photo_key`;
+        if (r[0] && r[0].photo_key) { try { await require('./lib/blobs').frameStore().delete(r[0].photo_key); } catch (e) {} }
         return ok({ removed: r.length });
       }
 

@@ -63,8 +63,8 @@ exports.handler = async (event) => {
   catch { return fail(400, 'Bad request'); }
 
   const kind = payload.kind;
-  if (!['headshot', 'wingspan', 'measure', 'schoollogo', 'scoutphoto', 'scoutcover', 'coachphoto', 'transcript', 'background'].includes(kind)) {
-    return fail(400, 'kind must be headshot, wingspan, measure, schoollogo, scoutphoto, scoutcover, coachphoto, transcript, or background');
+  if (!['headshot', 'wingspan', 'measure', 'schoollogo', 'scoutphoto', 'scoutcover', 'coachphoto', 'transcript', 'background', 'watchphoto'].includes(kind)) {
+    return fail(400, 'kind must be headshot, wingspan, measure, schoollogo, scoutphoto, scoutcover, coachphoto, transcript, background, or watchphoto');
   }
 
   let scout = await resolveScout(payload.accessCode);
@@ -94,6 +94,36 @@ exports.handler = async (event) => {
       if (prev) { try { await store.delete(prev); } catch (e) {} }
       return { statusCode: 200, headers: JSON_HEADERS, body: JSON.stringify({ success: true, key, url: '/.netlify/functions/frame?key=' + encodeURIComponent(key) }) };
     } catch (err) { console.error('scout photo error:', err); return fail(500, err.message); }
+  }
+
+  /* ------- portal watch list player's photo (admin) -------
+     Shown on his watch-list card in admin and on the program's portal.
+     { kind:'watchphoto', id, dataBase64, contentType } or { kind:'watchphoto', id, remove:true } */
+  if (kind === 'watchphoto') {
+    if (scout.scout_id !== 'admin') return fail(403, 'Admin only');
+    const id = parseInt(payload.id, 10);
+    if (!id) return fail(400, 'id required');
+    const wl = require('./lib/watchlist'); await wl.ensure(sql);
+    const [row] = await sql`SELECT id, photo_key FROM program_watchlist WHERE id = ${id}`;
+    if (!row) return fail(404, 'He is no longer on this list');
+    const store = frameStore();
+    if (payload.remove) {
+      await sql`UPDATE program_watchlist SET photo_key = NULL, updated_at = now() WHERE id = ${id}`;
+      if (row.photo_key) { try { await store.delete(row.photo_key); } catch (e) {} }
+      return { statusCode: 200, headers: JSON_HEADERS, body: JSON.stringify({ success: true, removed: true }) };
+    }
+    const contentType = payload.contentType || 'image/jpeg';
+    if (!ALLOWED_TYPES.includes(contentType)) return fail(400, 'Only JPEG, PNG, or WebP images');
+    if (!payload.dataBase64) return fail(400, 'dataBase64 required');
+    let buf; try { buf = Buffer.from(payload.dataBase64, 'base64'); } catch { return fail(400, 'Bad image data'); }
+    if (!buf.length || buf.length > MAX_BYTES) return fail(413, 'Image too large');
+    try {
+      const key = `watch_${id}_${Date.now()}`;
+      await store.set(key, buf, { metadata: { contentType } });
+      await sql`UPDATE program_watchlist SET photo_key = ${key}, updated_at = now() WHERE id = ${id}`;
+      if (row.photo_key) { try { await store.delete(row.photo_key); } catch (e) {} }
+      return { statusCode: 200, headers: JSON_HEADERS, body: JSON.stringify({ success: true, key, url: '/.netlify/functions/frame?key=' + encodeURIComponent(key) }) };
+    } catch (err) { console.error('watch photo error:', err); return fail(500, err.message); }
   }
 
   /* ------- college coach's photo (admin) ------- */

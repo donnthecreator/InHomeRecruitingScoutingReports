@@ -1921,6 +1921,12 @@ async function renderWatchlist(msg){
     const lvOpts = sel => Object.keys(WL_LEVELS).map(k => `<option value="${k}"${k===sel?' selected':''}>${WL_LEVELS[k]}</option>`).join('');
     host.innerHTML = !code ? '' : tabs + (inReview ? `<div style="margin-top:10px;"><button type="button" class="mini-btn go" onclick="publishWatchReview()">Show all ${inReview} ${WL_LEVELS[WL_TAB]} in review to school</button></div>` : '') + (shown.length ? '' : `<div style="margin-top:10px; font-size:13px; color:var(--mute);">No ${WL_LEVELS[WL_TAB]} players on the ${code} list yet. Add one below with Level set to ${WL_LEVELS[WL_TAB]}.</div>`) + shown.map(p => `<div class="row-card" style="margin-top:8px;">
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <div style="display:flex; flex-direction:column; align-items:center; gap:4px; width:64px;">${p.photo_key
+              ? `<img src="/.netlify/functions/frame?key=${encodeURIComponent(p.photo_key)}" alt="${esc(p.name)}" style="width:56px; height:56px; object-fit:cover; border-radius:8px; display:block;">`
+              : `<div aria-hidden="true" style="width:56px; height:56px; border-radius:8px; border:1px dashed var(--line, #555); display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--mute);">No photo</div>`}
+            <button type="button" class="mini-btn" style="padding:3px 6px; font-size:10px;" onclick="watchPhotoPick(${Number(p.id)})">${p.photo_key ? 'Change' : 'Add photo'}<span style="position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);"> for ${esc(p.name)}</span></button>
+            ${p.photo_key ? `<button type="button" class="mini-btn danger" style="padding:3px 6px; font-size:10px;" onclick="removeWatchPhoto(${Number(p.id)})">Remove<span style="position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);"> photo for ${esc(p.name)}</span></button>` : ''}
+          </div>
           <div style="flex:1; min-width:200px;"><b>${esc(p.name)}</b> &middot; ${esc(p.position||'')} &middot; ${esc(p.school||'')}
             <div style="font-size:12px; color:var(--mute); margin-top:3px;">${esc([[p.height,p.weight].filter(Boolean).join(', '), p.years_left ? 'Years left: '+p.years_left : '', p.note].filter(Boolean).join(' | '))}</div>${p.internal_note ? `<div style="font-size:12px; margin-top:4px;"><b>InHome only:</b> ${esc(p.internal_note)}</div>` : ''}${/^https:\/\/(www\.)?pff\.com\//i.test(p.pff_url||'') ? `<div style="font-size:12px; margin-top:6px;"><a href="${esc(p.pff_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--ink); text-decoration:underline; display:inline-block; padding:4px 0;">PFF page<span style="position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);"> for ${esc(p.name)}</span></a></div>` : ''}</div>
           <select aria-label="Level for ${esc(p.name)}" style="width:auto;" onchange="setWatchLevel(${Number(p.id)}, this.value)">${lvOpts(lv(p))}</select>
@@ -1951,6 +1957,37 @@ async function addWatchPlayer(){
 async function setWatchStatus(id, status){
   try{ await api('setWatchStatus', { id, status }); await renderWatchlist('Status saved.'); }
   catch(e){ await renderWatchlist('Status not saved: ' + e.message); }
+}
+/* Photo of a watch-list player. The school sees it on his portal card once he is shown. */
+let _watchPhotoId = 0;
+function watchPhotoPick(id){
+  _watchPhotoId = id;
+  let input = document.getElementById('watchPhotoInput');
+  if(!input){ input = document.createElement('input'); input.type='file'; input.accept='image/*'; input.id='watchPhotoInput'; input.style.display='none';
+    input.onchange = async () => { if(input.files && input.files[0]) await uploadWatchPhoto(input.files[0]); input.value=''; }; document.body.appendChild(input); }
+  input.click();
+}
+async function uploadWatchPhoto(file, remove){
+  const p = WL_PLAYERS.find(x => Number(x.id) === _watchPhotoId);
+  let body = { kind:'watchphoto', id:_watchPhotoId };
+  if(remove) body.remove = true;
+  else {
+    const img = await resizeImage(file, 800);
+    if(!img){ wlSay('Could not read that image.'); return; }
+    body.dataBase64 = img.base64; body.contentType = img.contentType;
+  }
+  wlSay(remove ? 'Removing photo...' : 'Uploading photo...');
+  try{
+    const res = await fetch('/.netlify/functions/upload-prospect-photo', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+TOKEN}, body: JSON.stringify(body) });
+    const d = await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(d.error || ('HTTP '+res.status));
+    await renderWatchlist((p ? p.name + ': ' : '') + (remove ? 'photo removed.' : 'photo saved.'));
+  }catch(e){ wlSay('Photo not saved: ' + e.message); }
+}
+function removeWatchPhoto(id){
+  const p = WL_PLAYERS.find(x => Number(x.id) === id);
+  if(!confirm(`Remove the photo for ${p ? p.name : 'this player'}?`)) return;
+  _watchPhotoId = id; uploadWatchPhoto(null, true);
 }
 async function setWatchLevel(id, level){
   try{ await api('setWatchLevel', { id, level }); await renderWatchlist(`Moved to ${WL_LEVELS[level]}.`); }

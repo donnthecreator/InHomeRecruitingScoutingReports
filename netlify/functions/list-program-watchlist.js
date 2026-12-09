@@ -28,7 +28,8 @@ exports.handler = async (event) => {
     const players = rows.map(x => ({
       id: x.id, name: x.name, position: x.position, school: x.school, conference: x.conference,
       height: x.height, weight: x.weight, yearsLeft: x.years_left, note: x.note, status: x.status, level: x.level || 'G6',
-      logoUrl: logos[schoolKey(x.school)] || null, updatedAt: x.updated_at
+      logoUrl: logos[schoolKey(x.school)] || null,
+      photoUrl: x.photo_key ? `${base}/.netlify/functions/frame?key=${encodeURIComponent(x.photo_key)}` : null, updatedAt: x.updated_at
     }));
     return { statusCode: 200, headers: HEADERS, body: JSON.stringify({ program, count: players.length, players }) };
   } catch (err) {

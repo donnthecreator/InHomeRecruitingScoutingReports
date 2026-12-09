@@ -45,6 +45,7 @@ async function ensure(sql) {
   await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS internal_note TEXT`;
   await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS pff_url TEXT`;
   await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS level TEXT NOT NULL DEFAULT 'G6'`;
+  await sql`ALTER TABLE program_watchlist ADD COLUMN IF NOT EXISTS photo_key TEXT`;
   ready = true;
 }
 
@@ -81,14 +82,14 @@ async function refreshPlayer(sql, program, p) {
 
 /* Every row, with our own notes. Admin only; the portal feed uses visibleFor. */
 async function listFor(sql, program) {
-  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url, level, updated_at
+  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, internal_note, pff_url, level, photo_key, updated_at
     FROM program_watchlist WHERE program_code = ${program}
     ORDER BY position, CASE status WHEN 'portal' THEN 0 WHEN 'announced' THEN 1 WHEN 'watch' THEN 2 WHEN 'review' THEN 3 ELSE 4 END, name`;
 }
 
 /* What the school may see: nothing still in review, and never internal_note or pff_url. */
 async function visibleFor(sql, program) {
-  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, level, updated_at
+  return sql`SELECT id, name, position, school, conference, height, weight, years_left, note, status, level, photo_key, updated_at
     FROM program_watchlist WHERE program_code = ${program} AND status <> 'review'
     ORDER BY position, CASE status WHEN 'portal' THEN 0 WHEN 'announced' THEN 1 WHEN 'watch' THEN 2 ELSE 3 END, name`;
 }

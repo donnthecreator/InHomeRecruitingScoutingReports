@@ -7,7 +7,7 @@
 <title>InHome Prospect Invite</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{ --red:#FF0000; --paper:#000; --card:#1C1C1C; --line:#3A3A3A; --ink:#F5F5F5; --mute:#A0A0A0; --dim:#6A6A6A; --good:#35C759; }
+  :root{ --red:#FF0000; --paper:#000; --card:#1C1C1C; --line:#3A3A3A; --ink:#F5F5F5; --mute:#A0A0A0; --dim:#808080; --good:#35C759; }
   *{box-sizing:border-box;}
   body{margin:0; background:var(--paper); color:var(--ink); font-family:'Inter',system-ui,sans-serif; line-height:1.55; -webkit-font-smoothing:antialiased;}
   .wrap{max-width:600px; margin:0 auto; padding:0 18px 100px;}
@@ -111,20 +111,20 @@ function stepOne(){
     <div class="panel">
       <fieldset style="border-top:none; padding-top:0;">
         <legend>The basics</legend>
-        <label class="fl">Full name</label>
+        <label class="fl" for="fName">Full name</label>
         <input type="text" id="fName" value="${esc((PROSPECT&&PROSPECT.name)||'')}">
         <div class="g2">
-          <div><label class="fl">School</label><input type="text" id="fSchool" value="${esc((PROSPECT&&PROSPECT.school)||'')}"></div>
-          <div><label class="fl">Graduation year</label><input type="text" id="fClass" inputmode="numeric" placeholder="2027" value="${esc((PROSPECT&&PROSPECT.classYear)||'')}"></div>
+          <div><label class="fl" for="fSchool">School</label><input type="text" id="fSchool" value="${esc((PROSPECT&&PROSPECT.school)||'')}"></div>
+          <div><label class="fl" for="fClass">Graduation year</label><input type="text" id="fClass" inputmode="numeric" placeholder="2027" value="${esc((PROSPECT&&PROSPECT.classYear)||'')}"></div>
         </div>
         <div class="g2">
-          <div><label class="fl">Position</label>
+          <div><label class="fl" for="fPos">Position</label>
             <select id="fPos">
               <option value="">Select</option>
               ${['QB','RB','WR','TE','OL','DL','EDGE','LB','CB','S','ATH','K/P'].map(p=>`<option ${((PROSPECT&&PROSPECT.position)||'')===p?'selected':''}>${p}</option>`).join('')}
             </select>
           </div>
-          <div><label class="fl">Level</label>
+          <div><label class="fl" for="fLevel">Level</label>
             <select id="fLevel">
               <option value="HS" ${((PROSPECT&&PROSPECT.level)||'HS')==='HS'?'selected':''}>High School</option>
               <option value="JUCO" ${(PROSPECT&&PROSPECT.level)==='JUCO'?'selected':''}>JUCO</option>
@@ -132,12 +132,12 @@ function stepOne(){
           </div>
         </div>
         <div class="g2">
-          <div><label class="fl">City</label><input type="text" id="fCity" value="${esc((PROSPECT&&PROSPECT.homeCity)||'')}"></div>
-          <div><label class="fl">State</label><input type="text" id="fState" maxlength="2" autocapitalize="characters" value="${esc((PROSPECT&&PROSPECT.homeState)||'')}"></div>
+          <div><label class="fl" for="fCity">City</label><input type="text" id="fCity" value="${esc((PROSPECT&&PROSPECT.homeCity)||'')}"></div>
+          <div><label class="fl" for="fState">State</label><input type="text" id="fState" maxlength="2" autocapitalize="characters" value="${esc((PROSPECT&&PROSPECT.homeState)||'')}"></div>
         </div>
         <div class="g2">
-          <div><label class="fl">Height <span>(e.g. 6'1)</span></label><input type="text" id="fHeight" value="${esc((PROSPECT&&PROSPECT.height)||'')}"></div>
-          <div><label class="fl">Weight <span>(lbs)</span></label><input type="text" id="fWeight" value="${esc((PROSPECT&&PROSPECT.weight)||'')}"></div>
+          <div><label class="fl" for="fHeight">Height <span>(e.g. 6'1)</span></label><input type="text" id="fHeight" value="${esc((PROSPECT&&PROSPECT.height)||'')}"></div>
+          <div><label class="fl" for="fWeight">Weight <span>(lbs)</span></label><input type="text" id="fWeight" value="${esc((PROSPECT&&PROSPECT.weight)||'')}"></div>
         </div>
       </fieldset>
 
@@ -195,11 +195,11 @@ function stepTwo(){
       <fieldset style="border-top:none; padding-top:0;">
         <legend>Your film</legend>
         <p class="fine" style="text-align:left;margin-bottom:14px;">This is what a Director of Player Personnel opens first. Paste real links, not just a search result.</p>
-        <label class="fl">Hudl profile link</label>
+        <label class="fl" for="fHudl">Hudl profile link</label>
         <input type="url" id="fHudl" placeholder="https://www.hudl.com/profile/..." value="${esc((PROSPECT&&PROSPECT.hudlLink)||'')}" autocapitalize="off">
-        <label class="fl">MileSplit or track/testing profile <span>(if you have verified times)</span></label>
+        <label class="fl" for="fMS">MileSplit or track/testing profile <span>(if you have verified times)</span></label>
         <input type="url" id="fMS" placeholder="https://www.milesplit.com/athletes/..." value="${esc((PROSPECT&&PROSPECT.milesplitLink)||'')}" autocapitalize="off">
-        <label class="fl">Any other film <span>(YouTube, Drive, MaxPreps)</span></label>
+        <label class="fl" for="fFilm">Any other film <span>(YouTube, Drive, MaxPreps)</span></label>
         <input type="url" id="fFilm" placeholder="https://..." value="${esc((PROSPECT&&PROSPECT.filmLink)||'')}" autocapitalize="off">
       </fieldset>
       <div class="err" id="err2"></div>

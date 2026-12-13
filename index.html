@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>InHome | Scout Home</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +11,7 @@
   :root{
     --red:#FF0000; --red-deep:#170000;
     --paper:#0A0A0A; --card:#141414; --card-2:#1B1B1B;
-    --ink:#F5F5F5; --line:#2A2A2A; --mute:#9A9A9A; --dim:#6A6A6A;
+    --ink:#F5F5F5; --line:#2A2A2A; --mute:#9A9A9A; --dim:#808080;
     --good:#35C759; --warn:#E0A419; --bad:#C62828;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -521,7 +521,7 @@
     <div class="gate-title">The Network</div>
     <div class="gate-s">Invitation Only</div>
     <div class="gate-intro">An invite-only network of former college and NFL players. Reports filed here go straight to directors of player personnel across the country. Enter your access code to continue.</div>
-    <input type="text" id="gateCode" placeholder="Access code" autocomplete="off" autocapitalize="characters">
+    <input type="text" id="gateCode" aria-label="Access code" placeholder="Access code" autocomplete="off" autocapitalize="characters">
     <button type="button" class="gate-btn" onclick="tryGate()">Enter The Network</button>
     <div class="gate-err" id="gateErr"></div>
     <div class="gate-help">Same code you use on the scouting report form.<br>Not in the network yet? Email <a href="mailto:support@thelabusa.org?subject=InHome%20Scout%20Network%20Access">support@thelabusa.org</a></div>
@@ -2565,5 +2565,11 @@ function renderTargets(){
 </script>
 
 <div style="text-align:center;padding:26px 16px 34px;font-size:12px;color:#7A7A7A"><a href="/privacy.html" style="color:#9A9A9A">Privacy Policy</a></div>
+<script>
+/* a11y: while the access gate is up, nothing behind it can take keyboard focus */
+(function(){var g=document.getElementById('gate');if(!g)return;
+function sync(){var up=!g.classList.contains('hide');Array.prototype.forEach.call(document.body.children,function(el){if(el===g||el.tagName==='SCRIPT')return;if(up)el.setAttribute('inert','');else el.removeAttribute('inert');});}
+new MutationObserver(sync).observe(g,{attributes:true,attributeFilter:['class']});sync();})();
+</script>
 </body>
 </html>

@@ -224,16 +224,16 @@ function snapReset(scId){
 }
 /* The athlete never learns whether a read was right. The server holds the
    key and scores on submit; the evaluator sees the result in admin. The
-   athlete can change a misclick until he taps Lock it in. */
+   athlete can change a misclick until he taps Submit final answer. */
 function dotVerdict(sc){
   const box = document.getElementById('dv_' + sc.id);
   if(!box) return;
   box.className = 'verdict rec';
-  box.innerHTML = '<span>Misclick? Pick again. </span><button type="button" class="snapbtn">Lock it in</button>';
+  box.innerHTML = '<span>Misclick? Pick again. </span><button type="button" class="snapbtn">Submit final answer</button>';
   box.querySelector('button').addEventListener('click', () => {
     const q = document.getElementById('dq_' + sc.id);
     if(q) q.classList.add('locked');
-    box.innerHTML = '<b>Locked in.</b>';
+    box.innerHTML = '<b>Final answer submitted.</b>';
   });
 }
 function keyHTML(it){
@@ -431,7 +431,7 @@ function render(){
 
     ${(DATA.dots||[]).length ? `
       <div class="sec-title">Live reads</div>
-      <div class="sec-count">${DATA.dots.length} looks &middot; the offense is labeled, the defense is not &middot; go with your first read, then lock it in</div>
+      <div class="sec-count">${DATA.dots.length} looks &middot; the offense is labeled, the defense is not &middot; go with your first read, then submit your final answer</div>
       ${DATA.dots.map((sc, n) => `
         <div class="q" id="dq_${esc(sc.id)}">
           <div class="q-text">${n+1}. ${esc(sc.q)}</div>

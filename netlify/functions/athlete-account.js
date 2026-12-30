@@ -69,13 +69,16 @@ async function login(code) {
   await sql`UPDATE athlete_accounts SET last_login_at = now() WHERE id = ${acct.id}`;
   let offers = [];
   try { offers = await sql`SELECT COALESCE(pg.short_name, o.school_other, o.school_key) AS school FROM prospect_offers o LEFT JOIN programs pg ON pg.school_key = o.school_key WHERE o.prospect_id = ${p.id}`; } catch (e) {}
+  let claims = [];
+  try { claims = await sql`SELECT school, status FROM film_offer_claims WHERE prospect_id = ${p.id} ORDER BY created_at`; } catch (e) {}
   let [a] = await sql`SELECT token, status FROM assessments WHERE kind = 'full' AND prospect_id = ${p.id} ORDER BY created_at DESC LIMIT 1`;
   const out = {
     role: acct.role,
     prospect: { id: p.id, name: p.name, school: p.school, position: p.position, classYear: p.class_year,
       height: p.height, weight: p.weight, hudlLink: p.hudl_link || null, filmLink: p.film_link || null,
       headshotUrl: p.headshot_key ? `${SCOUT}/.netlify/functions/frame?key=${encodeURIComponent(p.headshot_key)}` : null },
-    offers: offers.map(o => o.school)
+    offers: offers.map(o => o.school),
+    claims
   };
   if (acct.role === 'athlete') {
     if (!a) {

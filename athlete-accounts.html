@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Athlete Accounts | InHome Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0 auto;max-width:620px;padding:24px 18px 80px;background:#050506;color:#EDEDEA;font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400}h2{border-bottom:2px solid #E5231D;padding-bottom:6px;margin-top:36px}
+a{color:#EDEDEA}input,select,button{font:500 15px Inter,system-ui,sans-serif;padding:11px;border-radius:2px;border:1px solid #2c2c32;background:#0D0D0F;color:#EDEDEA;box-sizing:border-box}
+input,select{width:100%;margin-bottom:8px}button{background:#E5231D;border:0;color:#fff;font-weight:600;cursor:pointer;margin:0 6px 8px 0}
+button.q{background:#1c1c21}.row{display:flex;gap:10px;justify-content:space-between;align-items:center;border-bottom:1px solid #222;padding:8px 0}
+#msg{color:#ff8a85;min-height:22px}#out{font:600 20px monospace;word-break:break-all}[hidden]{display:none}
+</style>
+</head>
+<body>
+<p><a href="/admin.html">&larr; Admin</a></p>
+<h1>Athlete accounts</h1>
+<div id="msg" role="alert"></div>
+
+<h2>1. Find the player</h2>
+<input id="q" placeholder="Search by name" autocomplete="off">
+<div id="hits"></div>
+<details><summary>Not in the database? Add him</summary>
+  <input id="n" placeholder="Full name"><input id="sc" placeholder="High school"><input id="po" placeholder="Position"><input id="cy" placeholder="Class year">
+  <button id="add">Add player</button>
+</details>
+
+<div id="picked" hidden>
+  <h2 id="pname"></h2>
+  <label>Profile photo <input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+  <h2>2. Create a login</h2>
+  <select id="role"><option value="athlete">Athlete (can take assessments and add film)</option><option value="parent">Parent (view only)</option></select>
+  <input id="code" placeholder="Paste an existing code, or leave blank for a new one" autocomplete="off">
+  <button id="make">Create login</button>
+  <div id="out"></div>
+</div>
+
+<h2>Active logins</h2>
+<div id="list"></div>
+
+<script>
+var T=sessionStorage.getItem('inhome_admin_token'),P=null,$=function(i){return document.getElementById(i)};
+function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+async function api(b){
+  $('msg').textContent='';
+  var r=await fetch('/.netlify/functions/athlete-account',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:JSON.stringify(b)});
+  var d=await r.json().catch(function(){return {error:'Server error'}});
+  if(!r.ok){$('msg').textContent=r.status===401?'Open this page from the admin, in the same tab, after signing in.':d.error;throw new Error(d.error)}
+  return d;
+}
+function pick(id,name){P=id;$('pname').textContent=name;$('picked').hidden=false;$('out').textContent='';$('hits').innerHTML='';$('code').value=''}
+async function list(){
+  var d=await api({action:'list'});
+  $('list').innerHTML=d.accounts.map(function(a){return '<div class="row"><span>'+esc(a.name)+' ('+esc(a.role)+')<br><small>'+(a.last_login_at?'Last login '+new Date(a.last_login_at).toLocaleDateString():'Never logged in')+'</small></span><button class="q" data-off="'+a.id+'">Turn off</button></div>'}).join('')||'None yet.';
+}
+var timer;
+$('q').oninput=function(){clearTimeout(timer);timer=setTimeout(async function(){
+  var d=await api({action:'search',q:$('q').value});
+  $('hits').innerHTML=d.players.map(function(p){return '<button class="q" data-id="'+p.id+'" data-name="'+esc(p.name)+'">'+esc(p.name)+' · '+esc(p.school||'no school')+' · '+esc(p.class_year||'')+'</button>'}).join('')||'No match.';
+},250)};
+document.addEventListener('click',async function(e){
+  var d=e.target.dataset;
+  if(d.id)pick(d.id,d.name);
+  if(d.off&&confirm('Turn off this login?')){await api({action:'revoke',id:d.off});list()}
+});
+$('add').onclick=async function(){var d=await api({action:'addPlayer',name:$('n').value,school:$('sc').value,position:$('po').value,classYear:$('cy').value});pick(d.id,$('n').value)};
+$('photo').onchange=function(){
+  var f=this.files[0];if(!f)return;var r=new FileReader();
+  r.onload=async function(){await api({action:'photo',prospectId:P,dataBase64:r.result.split(',')[1],contentType:f.type});$('msg').textContent='Photo saved to his prospect profile.'};
+  r.readAsDataURL(f);
+};
+$('make').onclick=async function(){
+  var d=await api({action:'create',prospectId:P,role:$('role').value,code:$('code').value});
+  $('out').textContent=d.code;$('msg').textContent='Login created. Copy the code now; it is not shown again.';$('code').value='';list();
+};
+list();
+</script>
+</body>
+</html>

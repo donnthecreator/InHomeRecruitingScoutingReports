@@ -99,15 +99,21 @@ async function login(code) {
 async function admin(b) {
   switch (b.action) {
     case 'search': {
-      const q = `%${s(b.q, 60) || ''}%`;
-      return ok({ players: await sql`SELECT id, name, school, position, class_year, headshot_key FROM prospects WHERE name ILIKE ${q} ORDER BY name LIMIT 15` });
+      const q = `%${s(b.q, 60) || ''}%`, k = `%${String(b.q || '').toLowerCase().replace(/[^a-z]/g, '') || '~'}%`;
+      return ok({ players: await sql`SELECT id, name, school, position, class_year FROM prospects WHERE name ILIKE ${q} OR name_key LIKE ${k} ORDER BY name LIMIT 15` });
     }
     case 'addPlayer': {
       const name = s(b.name, 120);
       if (!name || name.length < 3) return fail(400, 'Name is required');
       const nk = name.toLowerCase().replace(/[^a-z]/g, ''), school = s(b.school, 160);
-      let [p] = await sql`SELECT id FROM prospects WHERE name_key = ${nk} AND COALESCE(school,'') = ${school || ''} LIMIT 1`;
-      if (!p) [p] = await sql`INSERT INTO prospects (name, name_key, school, position, class_year, level)
+      /* same name, or same last name and first initial: ask before making a second record */
+      const words = name.toLowerCase().split(/\s+/).map(w => w.replace(/[^a-z]/g, '')).filter(w => w && !/^(jr|sr|ii|iii|iv)$/.test(w));
+      const like = words.length > 1 ? `${words[0][0]}%${words[words.length - 1]}%` : nk;
+      if (!b.confirmed) {
+        const matches = await sql`SELECT id, name, school, position, class_year FROM prospects WHERE name_key = ${nk} OR name_key LIKE ${like} ORDER BY name LIMIT 10`;
+        if (matches.length) return ok({ matches });
+      }
+      const [p] = await sql`INSERT INTO prospects (name, name_key, school, position, class_year, level)
         VALUES (${name}, ${nk}, ${school}, ${s(b.position, 12)}, ${s(b.classYear, 8)}, 'HS') RETURNING id`;
       return ok({ id: p.id });
     }

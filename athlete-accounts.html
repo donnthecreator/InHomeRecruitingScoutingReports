@@ -24,6 +24,7 @@ button.q{background:#1c1c21}.row{display:flex;gap:10px;justify-content:space-bet
 <details><summary>Not in the database? Add him</summary>
   <input id="n" placeholder="Full name"><input id="sc" placeholder="High school"><input id="po" placeholder="Position"><input id="cy" placeholder="Class year">
   <button id="add">Add player</button>
+  <div id="dupes"></div>
 </details>
 
 <div id="picked" hidden>
@@ -64,7 +65,16 @@ document.addEventListener('click',async function(e){
   if(d.id)pick(d.id,d.name);
   if(d.off&&confirm('Turn off this login?')){await api({action:'revoke',id:d.off});list()}
 });
-$('add').onclick=async function(){var d=await api({action:'addPlayer',name:$('n').value,school:$('sc').value,position:$('po').value,classYear:$('cy').value});pick(d.id,$('n').value)};
+async function addPlayer(confirmed){
+  var d=await api({action:'addPlayer',name:$('n').value,school:$('sc').value,position:$('po').value,classYear:$('cy').value,confirmed:confirmed});
+  if(d.matches){
+    $('dupes').innerHTML='<p>He may already be here. Tap him if so:</p>'+d.matches.map(function(p){return '<button class="q" data-id="'+p.id+'" data-name="'+esc(p.name)+'">'+esc(p.name)+' · '+esc(p.school||'no school')+' · '+esc(p.class_year||'')+'</button>'}).join('')+'<p><button id="anyway">None of these, add a new player</button></p>';
+    $('anyway').onclick=function(){addPlayer(true)};
+    return;
+  }
+  $('dupes').innerHTML='';pick(d.id,$('n').value);
+}
+$('add').onclick=function(){addPlayer(false)};
 $('photo').onchange=function(){
   var f=this.files[0];if(!f)return;var r=new FileReader();
   r.onload=async function(){await api({action:'photo',prospectId:P,dataBase64:r.result.split(',')[1],contentType:f.type});$('msg').textContent='Photo saved to his prospect profile.'};

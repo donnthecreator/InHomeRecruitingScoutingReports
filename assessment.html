@@ -76,7 +76,8 @@
   .dot:hover .ring, .dot:hover .tri{stroke:#FFF; stroke-width:3;}
   .dot.picked .ring, .dot.picked .tri{fill:#FFF;}
   .dot.picked .ring, .dot.picked .tri{fill:#F5F5F5; stroke:#F5F5F5;}
-  .verdict.rec{color:var(--mute);}
+  .verdict.rec{display:block; color:var(--mute); padding:8px 0;}
+  .verdict.rec .snapbtn{border-radius:0; margin-left:6px;}
   .off .ball{fill:#FFF;}
   .off text{fill:#000; font:700 11px 'Inter',sans-serif; text-anchor:middle; dominant-baseline:central; pointer-events:none;}
   .snapbar{display:flex; gap:8px; align-items:center; margin:-2px 0 10px;}
@@ -223,13 +224,17 @@ function snapReset(scId){
 }
 /* The athlete never learns whether a read was right. The server holds the
    key and scores on submit; the evaluator sees the result in admin. The
-   read locks on first answer so what is measured is instinct, not a
-   second guess. */
+   athlete can change a misclick until he taps Lock it in. */
 function dotVerdict(sc){
   const box = document.getElementById('dv_' + sc.id);
-  const q = document.getElementById('dq_' + sc.id);
-  if(box){ box.className = 'verdict rec'; box.innerHTML = '<b>Recorded.</b>'; }
-  if(q) q.classList.add('locked');
+  if(!box) return;
+  box.className = 'verdict rec';
+  box.innerHTML = '<span>Misclick? Pick again. </span><button type="button" class="snapbtn">Lock it in</button>';
+  box.querySelector('button').addEventListener('click', () => {
+    const q = document.getElementById('dq_' + sc.id);
+    if(q) q.classList.add('locked');
+    box.innerHTML = '<b>Locked in.</b>';
+  });
 }
 function keyHTML(it){
   if(!DATA.preview || !DATA.admin) return '';
@@ -426,7 +431,7 @@ function render(){
 
     ${(DATA.dots||[]).length ? `
       <div class="sec-title">Live reads</div>
-      <div class="sec-count">${DATA.dots.length} looks &middot; the offense is labeled, the defense is not &middot; your first read is the one that counts</div>
+      <div class="sec-count">${DATA.dots.length} looks &middot; the offense is labeled, the defense is not &middot; go with your first read, then lock it in</div>
       ${DATA.dots.map((sc, n) => `
         <div class="q" id="dq_${esc(sc.id)}">
           <div class="q-text">${n+1}. ${esc(sc.q)}</div>
@@ -465,7 +470,7 @@ function render(){
       const sc = (DATA.dots||[]).find(x => x.id === el.dataset.sc); if(!sc || sc.mode !== 'tap') return;
       const q = document.getElementById('dq_' + sc.id); if(q && q.classList.contains('locked')) return;
       setAns('dot_' + sc.id, el.dataset.def);
-      el.classList.add('picked');
+      el.closest('svg').querySelectorAll('.dot').forEach(d => d.classList.toggle('picked', d === el));
       dotVerdict(sc);
     });
   });

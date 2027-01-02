@@ -11,11 +11,9 @@
      Scouting reports and grades are never returned.
      POST { step:"ready" }               -> { email: true|false }
      POST { step:"password", email, password } -> { access } the page access code
-     First sign-in, with the access code:
-     POST { step:"status", code }              -> { needsEmail }
-     POST { step:"link", code, email, password }  -> emails a 6 digit code
-     POST { step:"linkVerify", code, email, pin } -> login is set up, with the
-                                                  password given at link
+     Invite link, which carries the access code:
+     POST { step:"status", code }                -> { known, needsEmail }
+     POST { step:"link", code, email, password } -> login is made, signed in
      Forgot password (also works when no password was ever set):
      POST { step:"reset", email }              -> emails a 6 digit code. Same
                                                   reply if the email is unknown.
@@ -26,7 +24,7 @@
      POST { step:"faceLogin", cred }           -> { access }
      POST { step:"faceAddStart", ticket }      -> { options } to turn it on
      POST { step:"faceAdd", ticket, cred }     -> { added }
-     ticket comes back from password, linkVerify and resetVerify, for 10 minutes.
+     ticket comes back from password, link and resetVerify, for 10 minutes.
 
    Admin (athlete-accounts.html, admin token):
      POST { action:"search", q }
@@ -120,7 +118,6 @@ async function ensure() {
     id SERIAL PRIMARY KEY, account_id INTEGER NOT NULL, pin_hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(), used_at TIMESTAMPTZ)`;
   await sql`ALTER TABLE athlete_login_pins ADD COLUMN IF NOT EXISTS link_email TEXT`;
-  await sql`ALTER TABLE athlete_login_pins ADD COLUMN IF NOT EXISTS pass_hash TEXT`;
   await sql`CREATE TABLE IF NOT EXISTS athlete_passkeys (
     id SERIAL PRIMARY KEY, account_id INTEGER NOT NULL, cred_id TEXT UNIQUE NOT NULL, public_key TEXT NOT NULL,
     counter BIGINT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_used_at TIMESTAMPTZ)`;
@@ -276,28 +273,24 @@ async function emailStep(b) {
   if (/^face/.test(b.step)) return faceStep(b);
   if (b.step === 'status') {
     const a = await accountFor(b.code);
-    return ok({ needsEmail: !!a && !(a.email && a.email_verified_at && a.pass_hash) });
+    return ok({ known: !!a, needsEmail: !!a && !(a.email && a.pass_hash) });
   }
   const email = cleanEmail(b.email);
   if (!email) return fail(400, 'Enter a valid email');
   const bad = fail(401, 'That code did not work. Use the newest email from us, or send a new code.');
   if (['link', 'resetVerify'].includes(b.step)) { const w = weakPass(b.password, email); if (w) return fail(400, w); }
 
-  if (b.step === 'link' || b.step === 'linkVerify') {
+  if (b.step === 'link') {
     const a = await accountFor(b.code);
-    if (!a) return fail(401, 'Sign in with your access code again');
-    if (a.email && a.email_verified_at && (a.pass_hash || a.email !== email)) return fail(400, 'This login is already set up with an email. Ask InHome to change it.');
-    if (await emailTaken(email, a.id)) return fail(400, 'That email is already used for another login. Use a different one.');
-    if (b.step === 'link') {
-      const r = await sendPin(a.id, email, email, await hashPass(b.password));
-      if (r === 'wait') return fail(429, 'We just sent a code. Give it a minute, then try again.');
-      return r ? ok({ sent: true }) : fail(502, 'That email did not send. Check the address, or skip this for now.');
-    }
-    const used = await usePin(a.id, b.pin, email);
-    if (!used || !used.pass_hash) return bad;
-    try { await sql`UPDATE athlete_accounts SET email = ${email}, email_verified_at = now(), pass_hash = ${used.pass_hash}, pass_tries = 0 WHERE id = ${a.id}`; }
-    catch (e) { return fail(400, 'That email is already used for another login. Use a different one.'); }
-    return signedIn(a, { linked: true });
+    if (!a) return fail(401, 'Tap your invite link again');
+    const taken = fail(400, 'That email is already used for another login. Use a different one.');
+    if (await emailTaken(email, a.id)) return taken;
+    let made;
+    /* only while there is no login yet, so an old link cannot take one over */
+    try { [made] = await sql`UPDATE athlete_accounts SET email = ${email}, email_verified_at = NULL, pass_hash = ${await hashPass(b.password)}, pass_tries = 0
+      WHERE id = ${a.id} AND (pass_hash IS NULL OR email IS NULL) RETURNING id`; }
+    catch (e) { return taken; }
+    return made ? signedIn(a, { linked: true }) : fail(400, 'This login is already set up. Sign in with your email and password.');
   }
 
   const [acct] = await sql`SELECT * FROM athlete_accounts WHERE email = ${email} AND revoked_at IS NULL`;
@@ -305,7 +298,7 @@ async function emailStep(b) {
   if (b.step === 'password') {
     const no = fail(401, 'That email and password did not match.');
     const pw = typeof b.password === 'string' ? b.password.slice(0, 200) : '';
-    if (!access || !acct.email_verified_at || !acct.pass_hash) { await checkPass(pw, null); return no; }
+    if (!access || !acct.pass_hash) { await checkPass(pw, null); return no; }
     /* 10 tries in 15 minutes, counted before checking so a burst still adds up */
     const [t] = await sql`UPDATE athlete_accounts SET
         pass_tries = CASE WHEN pass_tried_at > now() - interval '15 minutes' THEN pass_tries + 1 ELSE 1 END,
@@ -330,17 +323,15 @@ async function emailStep(b) {
   return fail(400, 'Unknown step');
 }
 
-/* use is the new address being proved, or 'reset' for a forgotten password */
-async function sendPin(acctId, to, use, passHash = null) {
+/* use says what the code is for. Today that is only 'reset'. */
+async function sendPin(acctId, to, use) {
   const [n] = await sql`SELECT count(*)::int AS hour, count(*) FILTER (WHERE created_at > now() - interval '45 seconds')::int AS recent
     FROM athlete_login_pins WHERE account_id = ${acctId} AND created_at > now() - interval '1 hour'`;
   if (n.hour >= 5 || n.recent) return 'wait';
   const pin = String(crypto.randomInt(1000000)).padStart(6, '0');
-  await sql`INSERT INTO athlete_login_pins (account_id, pin_hash, link_email, pass_hash) VALUES (${acctId}, ${pinHash(acctId, pin, use)}, ${use}, ${passHash})`;
-  const reset = use === 'reset';
-  return athleteMail({ to, subject: reset ? 'Reset your InHome password' : 'Confirm your email for InHome',
-    title: reset ? 'Reset your password' : 'Confirm your email', big: pin,
-    lines: [`Enter this code on the InHome athlete portal to ${reset ? 'set your new password' : 'finish setting up your login'}. It works once and expires in 10 minutes.`],
+  await sql`INSERT INTO athlete_login_pins (account_id, pin_hash, link_email) VALUES (${acctId}, ${pinHash(acctId, pin, use)}, ${use})`;
+  return athleteMail({ to, subject: 'Reset your InHome password', title: 'Reset your password', big: pin,
+    lines: ['Enter this code on the InHome athlete portal to set your new password. It works once and expires in 10 minutes.'],
     foot: 'If you did not ask for this, you can ignore this email. Do not share the code with anyone.' });
 }
 async function usePin(acctId, given, use) {
@@ -349,9 +340,9 @@ async function usePin(acctId, given, use) {
   /* count the try first, so guesses sent at the same time still add up */
   const [row] = await sql`UPDATE athlete_login_pins SET tries = tries + 1
     WHERE id = (SELECT id FROM athlete_login_pins WHERE account_id = ${acctId} AND link_email IS NOT DISTINCT FROM ${use}::text ORDER BY id DESC LIMIT 1)
-      AND used_at IS NULL AND tries < 5 AND created_at > now() - interval '10 minutes' RETURNING id, pin_hash, pass_hash`;
+      AND used_at IS NULL AND tries < 5 AND created_at > now() - interval '10 minutes' RETURNING id, pin_hash`;
   if (!row || !crypto.timingSafeEqual(Buffer.from(row.pin_hash), Buffer.from(pinHash(acctId, pin, use)))) return null;
-  const [won] = await sql`UPDATE athlete_login_pins SET used_at = now(), pass_hash = NULL WHERE id = ${row.id} AND used_at IS NULL RETURNING id`;
+  const [won] = await sql`UPDATE athlete_login_pins SET used_at = now() WHERE id = ${row.id} AND used_at IS NULL RETURNING id`;
   return won ? row : null;
 }
 
@@ -437,7 +428,7 @@ async function admin(b) {
       if (a.pass_hash) return fail(400, 'This login is already set up');
       const whose = a.role === 'parent' ? `${a.name}'s` : 'Your';
       const sent = await athleteMail({ to: a.email, subject: `${whose} InHome game plan is ready`, title: `${whose} game plan is ready`,
-        lines: ['Tap the button, then create your login with your email and a password. We will email you a code to confirm it is you.', 'After that, sign in any time at inhomerecruiting.com/athlete.'],
+        lines: ['Tap the button, then create your login with your email and a password.', 'After that, sign in any time at inhomerecruiting.com/athlete.'],
         button: { label: 'Set up your login', url: `${PAGE}#${unseal(a.code_enc)}` },
         foot: 'This link opens a private page. Please do not forward it.' });
       return sent ? ok({ sent: true }) : fail(502, 'The email did not send. Check Resend.');

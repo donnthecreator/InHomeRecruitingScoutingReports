@@ -14,7 +14,8 @@
      First sign-in, with the access code:
      POST { step:"status", code }              -> { needsEmail }
      POST { step:"link", code, email, password }  -> emails a 6 digit code
-     POST { step:"linkVerify", code, email, password, pin } -> login is set up
+     POST { step:"linkVerify", code, email, pin } -> login is set up, with the
+                                                  password given at link
      Forgot password (also works when no password was ever set):
      POST { step:"reset", email }              -> emails a 6 digit code. Same
                                                   reply if the email is unknown.
@@ -119,6 +120,7 @@ async function ensure() {
     id SERIAL PRIMARY KEY, account_id INTEGER NOT NULL, pin_hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(), used_at TIMESTAMPTZ)`;
   await sql`ALTER TABLE athlete_login_pins ADD COLUMN IF NOT EXISTS link_email TEXT`;
+  await sql`ALTER TABLE athlete_login_pins ADD COLUMN IF NOT EXISTS pass_hash TEXT`;
   await sql`CREATE TABLE IF NOT EXISTS athlete_passkeys (
     id SERIAL PRIMARY KEY, account_id INTEGER NOT NULL, cred_id TEXT UNIQUE NOT NULL, public_key TEXT NOT NULL,
     counter BIGINT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_used_at TIMESTAMPTZ)`;
@@ -278,8 +280,8 @@ async function emailStep(b) {
   }
   const email = cleanEmail(b.email);
   if (!email) return fail(400, 'Enter a valid email');
-  const bad = fail(401, 'That code did not work or has expired. Check it or send a new one.');
-  if (['link', 'linkVerify', 'resetVerify'].includes(b.step)) { const w = weakPass(b.password, email); if (w) return fail(400, w); }
+  const bad = fail(401, 'That code did not work. Use the newest email from us, or send a new code.');
+  if (['link', 'resetVerify'].includes(b.step)) { const w = weakPass(b.password, email); if (w) return fail(400, w); }
 
   if (b.step === 'link' || b.step === 'linkVerify') {
     const a = await accountFor(b.code);
@@ -287,12 +289,13 @@ async function emailStep(b) {
     if (a.email && a.email_verified_at && (a.pass_hash || a.email !== email)) return fail(400, 'This login is already set up with an email. Ask InHome to change it.');
     if (await emailTaken(email, a.id)) return fail(400, 'That email is already used for another login. Use a different one.');
     if (b.step === 'link') {
-      const r = await sendPin(a.id, email, email);
+      const r = await sendPin(a.id, email, email, await hashPass(b.password));
       if (r === 'wait') return fail(429, 'We just sent a code. Give it a minute, then try again.');
       return r ? ok({ sent: true }) : fail(502, 'That email did not send. Check the address, or skip this for now.');
     }
-    if (!await usePin(a.id, b.pin, email)) return bad;
-    try { await sql`UPDATE athlete_accounts SET email = ${email}, email_verified_at = now(), pass_hash = ${await hashPass(b.password)}, pass_tries = 0 WHERE id = ${a.id}`; }
+    const used = await usePin(a.id, b.pin, email);
+    if (!used || !used.pass_hash) return bad;
+    try { await sql`UPDATE athlete_accounts SET email = ${email}, email_verified_at = now(), pass_hash = ${used.pass_hash}, pass_tries = 0 WHERE id = ${a.id}`; }
     catch (e) { return fail(400, 'That email is already used for another login. Use a different one.'); }
     return signedIn(a, { linked: true });
   }
@@ -328,12 +331,12 @@ async function emailStep(b) {
 }
 
 /* use is the new address being proved, or 'reset' for a forgotten password */
-async function sendPin(acctId, to, use) {
+async function sendPin(acctId, to, use, passHash = null) {
   const [n] = await sql`SELECT count(*)::int AS hour, count(*) FILTER (WHERE created_at > now() - interval '45 seconds')::int AS recent
     FROM athlete_login_pins WHERE account_id = ${acctId} AND created_at > now() - interval '1 hour'`;
   if (n.hour >= 5 || n.recent) return 'wait';
   const pin = String(crypto.randomInt(1000000)).padStart(6, '0');
-  await sql`INSERT INTO athlete_login_pins (account_id, pin_hash, link_email) VALUES (${acctId}, ${pinHash(acctId, pin, use)}, ${use})`;
+  await sql`INSERT INTO athlete_login_pins (account_id, pin_hash, link_email, pass_hash) VALUES (${acctId}, ${pinHash(acctId, pin, use)}, ${use}, ${passHash})`;
   const reset = use === 'reset';
   return athleteMail({ to, subject: reset ? 'Reset your InHome password' : 'Confirm your email for InHome',
     title: reset ? 'Reset your password' : 'Confirm your email', big: pin,
@@ -342,14 +345,14 @@ async function sendPin(acctId, to, use) {
 }
 async function usePin(acctId, given, use) {
   const pin = String(given || '').replace(/\D/g, '');
-  if (pin.length !== 6) return false;
+  if (pin.length !== 6) return null;
   /* count the try first, so guesses sent at the same time still add up */
   const [row] = await sql`UPDATE athlete_login_pins SET tries = tries + 1
     WHERE id = (SELECT id FROM athlete_login_pins WHERE account_id = ${acctId} AND link_email IS NOT DISTINCT FROM ${use}::text ORDER BY id DESC LIMIT 1)
-      AND used_at IS NULL AND tries < 5 AND created_at > now() - interval '10 minutes' RETURNING id, pin_hash`;
-  if (!row || !crypto.timingSafeEqual(Buffer.from(row.pin_hash), Buffer.from(pinHash(acctId, pin, use)))) return false;
-  const [won] = await sql`UPDATE athlete_login_pins SET used_at = now() WHERE id = ${row.id} AND used_at IS NULL RETURNING id`;
-  return !!won;
+      AND used_at IS NULL AND tries < 5 AND created_at > now() - interval '10 minutes' RETURNING id, pin_hash, pass_hash`;
+  if (!row || !crypto.timingSafeEqual(Buffer.from(row.pin_hash), Buffer.from(pinHash(acctId, pin, use)))) return null;
+  const [won] = await sql`UPDATE athlete_login_pins SET used_at = now(), pass_hash = NULL WHERE id = ${row.id} AND used_at IS NULL RETURNING id`;
+  return won ? row : null;
 }
 
 async function emailTaken(email, id) {

@@ -19,6 +19,7 @@ button.q{background:#1c1c21}.row{display:flex;gap:10px;justify-content:space-bet
 <h1>Athlete accounts</h1>
 <div id="msg" role="alert"></div>
 
+<p>Athletes with a game plan page show up here by themselves the first time they use their code, and they set up their own email and password. Use this form only for someone who needs a login made by hand.</p>
 <h2>1. Find the player</h2>
 <input id="q" placeholder="Search by name" autocomplete="off">
 <div id="hits"></div>
@@ -63,12 +64,12 @@ async function list(){
 function draw(){
   var f=$('find').value.toLowerCase();
   $('list').innerHTML=A.filter(function(a){return a.name.toLowerCase().indexOf(f)>-1}).map(function(a){
-    var em=a.email?(a.email_verified_at?'Email verified':'Email not verified yet'):'No email yet';
+    var em=a.has_password?'Login set up':a.email?'Not set up yet':'No email yet';
     return '<div class="acct" data-row="'+a.id+'"><b>'+esc(a.name)+'</b> '+(a.role==='parent'?'Parent':'Athlete')+'<br><small>'+esc(a.school||'No school')+' · '+(a.last_login_at?'Last login '+new Date(a.last_login_at).toLocaleDateString():'Never logged in')+' · '+em+'</small>'
     +(a.code?'<code>'+esc(a.code)+'</code>':'<p><small>This login was made before codes were saved. Paste his code once and it will show here.</small></p><div class="f"><input class="oc" aria-label="Access code" placeholder="Access code" autocomplete="off"><button class="q" data-do="code">Save code</button></div>')
     +'<div class="f"><input class="ae" type="email" aria-label="Email" placeholder="Email" value="'+esc(a.email)+'" autocomplete="off"><button class="q" data-do="email">Save email</button></div>'
-    +(a.code?'<button class="q" data-do="copy">Copy login info</button>':'')
-    +(READY&&a.code&&a.email?'<button data-do="invite">Email sign-in steps</button>':'')
+    +(a.code?'<button class="q" data-do="copy">Copy invite</button>':'')
+    +(READY&&a.code&&a.email&&!a.has_password?'<button data-do="invite">Email invite</button>':'')
     +'<button class="q" data-off="'+a.id+'">Turn off</button></div>'}).join('')||'None yet.';
 }
 $('find').oninput=draw;
@@ -81,9 +82,9 @@ $('list').addEventListener('click',async function(e){
     if(what==='email'){await api({action:'setEmail',id:id,email:row.querySelector('.ae').value});done='Email saved.'}
     if(what==='invite'){
       if(row.querySelector('.ae').value.trim().toLowerCase()!==a.email){$('msg').textContent='Save the email first.';return}
-      if(!confirm('Email sign-in steps to '+a.email+'?'))return;
+      if(!confirm('Email the invite to '+a.email+'?'))return;
       await api({action:'invite',id:id});done='Sent to '+a.email+'.'}
-    if(what==='copy'){await navigator.clipboard.writeText(a.name+(a.role==='parent'?' (parent login)':'')+'\n'+PAGE+'\nAccess code: '+a.code);done='Login info copied.'}
+    if(what==='copy'){await navigator.clipboard.writeText(a.name+(a.role==='parent'?' (parent login)':'')+'\nOpen your page: '+PAGE+'#'+a.code+'\nThe first time, create your login with your email and a password. After that, just sign in.');done='Invite copied. Paste it in a text.'}
     if(what!=='copy')await list();
     $('msg').textContent=done;
   }catch(x){if(!$('msg').textContent)$('msg').textContent='That did not work. Try again.'}

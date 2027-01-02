@@ -5,6 +5,7 @@
     "@neondatabase/serverless": "^0.10.4",
     "@netlify/blobs": "^8.2.0",
     "pdf-lib": "^1.17.1",
-    "pg": "8.11.3"
+    "pg": "8.11.3",
+    "@simplewebauthn/server": "^13.0.0"
   }
 }

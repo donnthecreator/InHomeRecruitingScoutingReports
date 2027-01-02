@@ -155,7 +155,7 @@ const mailReady = () => !!process.env.RESEND_API_KEY && !!process.env.REQUEST_FR
 /* Send Don (or `to`, when given) an email through Resend when RESEND_API_KEY is set. Without
    the key this quietly does nothing and returns false, so the request
    still lands in admin. */
-async function sendMail({ subject, text, to: toAddr }) {
+async function sendMail({ subject, text, html, replyTo, to: toAddr }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   const to = toAddr || process.env.REQUEST_EMAIL || 'drlee@inhomerecruiting.com';
@@ -164,7 +164,7 @@ async function sendMail({ subject, text, to: toAddr }) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [to], subject, text })
+      body: JSON.stringify({ from, to: [to], subject, text, ...(html && { html }), ...(replyTo && { reply_to: replyTo }) })
     });
     if (!res.ok) { console.error('resend:', res.status, await res.text()); return false; }
     return true;

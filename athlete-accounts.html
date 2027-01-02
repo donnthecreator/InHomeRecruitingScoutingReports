@@ -10,7 +10,8 @@ h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400}h2{border-bottom:2px s
 a{color:#EDEDEA}input,select,button{font:500 15px Inter,system-ui,sans-serif;padding:11px;border-radius:2px;border:1px solid #2c2c32;background:#0D0D0F;color:#EDEDEA;box-sizing:border-box}
 input,select{width:100%;margin-bottom:8px}button{background:#E5231D;border:0;color:#fff;font-weight:600;cursor:pointer;margin:0 6px 8px 0}
 button.q{background:#1c1c21}.row{display:flex;gap:10px;justify-content:space-between;align-items:center;border-bottom:1px solid #222;padding:8px 0}
-#msg{color:#ff8a85;min-height:22px}#out{font:600 20px monospace;word-break:break-all}[hidden]{display:none}
+
+.acct{border-bottom:1px solid #222;padding:16px 0}.acct b{font-size:17px}.acct small{color:#9A9AA0}.acct code{display:block;font:600 17px/1.4 monospace;margin:8px 0;word-break:break-all;user-select:all}.acct .f{display:flex;gap:8px}.acct .f input{margin:0 0 8px;min-width:0}.acct .f button{margin:0 0 8px;white-space:nowrap}.note{border:1px solid #6b4a12;background:#1d1608;padding:12px 14px}#msg{position:sticky;top:0;background:#050506;color:#ff8a85;min-height:22px}#out{font:600 20px monospace;word-break:break-all}[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -33,11 +34,14 @@ button.q{background:#1c1c21}.row{display:flex;gap:10px;justify-content:space-bet
   <h2>2. Create a login</h2>
   <select id="role"><option value="athlete">Athlete (can take assessments and add film)</option><option value="parent">Parent (view only)</option></select>
   <input id="code" placeholder="Paste an existing code, or leave blank for a new one" autocomplete="off">
+  <input id="em" type="email" placeholder="Email (optional, can be added later)" autocomplete="off">
   <button id="make">Create login</button>
   <div id="out"></div>
 </div>
 
 <h2>Active logins</h2>
+<div id="mail" class="note" hidden>Email sign-in is not connected yet. You can save emails now. Until it is connected, everyone signs in with the access code.</div>
+<input id="find" placeholder="Filter by name" autocomplete="off" style="margin-top:12px">
 <div id="list"></div>
 
 <script>
@@ -50,11 +54,41 @@ async function api(b){
   if(!r.ok){$('msg').textContent=r.status===401?'Open this page from the admin, in the same tab, after signing in.':d.error;throw new Error(d.error)}
   return d;
 }
-function pick(id,name){P=id;$('pname').textContent=name;$('picked').hidden=false;$('out').textContent='';$('hits').innerHTML='';$('code').value=''}
+function pick(id,name){P=id;$('pname').textContent=name;$('picked').hidden=false;$('out').textContent='';$('hits').innerHTML='';$('code').value='';$('em').value=''}
+var A=[],READY=false,PAGE='';
 async function list(){
   var d=await api({action:'list'});
-  $('list').innerHTML=d.accounts.map(function(a){return '<div class="row"><span>'+esc(a.name)+' ('+esc(a.role)+')<br><small>'+(a.last_login_at?'Last login '+new Date(a.last_login_at).toLocaleDateString():'Never logged in')+'</small></span><button class="q" data-off="'+a.id+'">Turn off</button></div>'}).join('')||'None yet.';
+  A=d.accounts;READY=d.emailReady;PAGE=d.page;$('mail').hidden=READY;draw();
 }
+function draw(){
+  var f=$('find').value.toLowerCase();
+  $('list').innerHTML=A.filter(function(a){return a.name.toLowerCase().indexOf(f)>-1}).map(function(a){
+    var em=a.email?(a.email_verified_at?'Email verified':'Email not verified yet'):'No email yet';
+    return '<div class="acct" data-row="'+a.id+'"><b>'+esc(a.name)+'</b> '+(a.role==='parent'?'Parent':'Athlete')+'<br><small>'+esc(a.school||'No school')+' · '+(a.last_login_at?'Last login '+new Date(a.last_login_at).toLocaleDateString():'Never logged in')+' · '+em+'</small>'
+    +(a.code?'<code>'+esc(a.code)+'</code>':'<p><small>This login was made before codes were saved. Paste his code once and it will show here.</small></p><div class="f"><input class="oc" aria-label="Access code" placeholder="Access code" autocomplete="off"><button class="q" data-do="code">Save code</button></div>')
+    +'<div class="f"><input class="ae" type="email" aria-label="Email" placeholder="Email" value="'+esc(a.email)+'" autocomplete="off"><button class="q" data-do="email">Save email</button></div>'
+    +(a.code?'<button class="q" data-do="copy">Copy login info</button>':'')
+    +(READY&&a.code&&a.email?'<button data-do="invite">Email sign-in steps</button>':'')
+    +'<button class="q" data-off="'+a.id+'">Turn off</button></div>'}).join('')||'None yet.';
+}
+$('find').oninput=draw;
+$('list').addEventListener('click',async function(e){
+  var what=e.target.dataset.do;if(!what)return;
+  var row=e.target.closest('[data-row]'),id=+row.dataset.row,a=A.find(function(x){return x.id===id}),done='';
+  e.target.disabled=true;
+  try{
+    if(what==='code'){await api({action:'setCode',id:id,code:row.querySelector('.oc').value});done='Code saved.'}
+    if(what==='email'){await api({action:'setEmail',id:id,email:row.querySelector('.ae').value});done='Email saved.'}
+    if(what==='invite'){
+      if(row.querySelector('.ae').value.trim().toLowerCase()!==a.email){$('msg').textContent='Save the email first.';return}
+      if(!confirm('Email sign-in steps to '+a.email+'?'))return;
+      await api({action:'invite',id:id});done='Sent to '+a.email+'.'}
+    if(what==='copy'){await navigator.clipboard.writeText(a.name+(a.role==='parent'?' (parent login)':'')+'\n'+PAGE+'\nAccess code: '+a.code);done='Login info copied.'}
+    if(what!=='copy')await list();
+    $('msg').textContent=done;
+  }catch(x){if(!$('msg').textContent)$('msg').textContent='That did not work. Try again.'}
+  finally{e.target.disabled=false}
+});
 var timer;
 $('q').oninput=function(){clearTimeout(timer);timer=setTimeout(async function(){
   var d=await api({action:'search',q:$('q').value});
@@ -81,8 +115,8 @@ $('photo').onchange=function(){
   r.readAsDataURL(f);
 };
 $('make').onclick=async function(){
-  var d=await api({action:'create',prospectId:P,role:$('role').value,code:$('code').value});
-  $('out').textContent=d.code;$('msg').textContent='Login created. Copy the code now; it is not shown again.';$('code').value='';list();
+  var d=await api({action:'create',prospectId:P,role:$('role').value,code:$('code').value,email:$('em').value});
+  $('out').textContent=d.code;$('code').value='';$('em').value='';await list();$('msg').textContent='Login created. It is saved in the list below.';
 };
 list();
 </script>

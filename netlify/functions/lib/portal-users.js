@@ -148,13 +148,17 @@ async function userByCode(code) {
   return u || null;
 }
 
-/* Send Don an email through Resend when RESEND_API_KEY is set. Without
+/* Email an outside address only works once REQUEST_FROM is on a domain
+   verified in Resend. */
+const mailReady = () => !!process.env.RESEND_API_KEY && !!process.env.REQUEST_FROM && !/resend\.dev/i.test(process.env.REQUEST_FROM);
+
+/* Send Don (or `to`, when given) an email through Resend when RESEND_API_KEY is set. Without
    the key this quietly does nothing and returns false, so the request
    still lands in admin. */
-async function sendMail({ subject, text }) {
+async function sendMail({ subject, text, to: toAddr }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
-  const to = process.env.REQUEST_EMAIL || 'drlee@inhomerecruiting.com';
+  const to = toAddr || process.env.REQUEST_EMAIL || 'drlee@inhomerecruiting.com';
   const from = process.env.REQUEST_FROM || 'InHome Portal <onboarding@resend.dev>';
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -167,4 +171,4 @@ async function sendMail({ subject, text }) {
   } catch (e) { console.error('resend:', e.message); return false; }
 }
 
-module.exports = { sql, ensure, cleanCode, userByCode, sendMail };
+module.exports = { sql, ensure, cleanCode, userByCode, sendMail, mailReady };
